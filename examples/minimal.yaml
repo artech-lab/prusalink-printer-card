@@ -1,0 +1,3 @@
+# Minimal configuration: the card finds the PrusaLink printer and all of its
+# entities by itself. With more than one printer, add "device" (see full.yaml).
+type: custom:prusalink-printer-card

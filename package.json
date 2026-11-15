@@ -1,0 +1,34 @@
+{
+  "name": "prusalink-printer-card",
+  "version": "1.0.0",
+  "description": "Home Assistant dashboard card for 3D printers connected through the PrusaLink integration: camera, progress, temperatures and job controls.",
+  "private": true,
+  "license": "GPL-3.0-or-later",
+  "homepage": "https://github.com/artech-lab/prusalink-printer-card",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/artech-lab/prusalink-printer-card.git"
+  },
+  "keywords": [
+    "home-assistant",
+    "hacs",
+    "lovelace",
+    "custom-card",
+    "prusalink",
+    "prusa",
+    "3d-printer"
+  ],
+  "scripts": {
+    "check": "node --check dist/prusalink-printer-card.js",
+    "test": "node --test tests/card.test.mjs",
+    "test:e2e": "node tests/e2e.mjs",
+    "screenshots": "node scripts/screenshots.cjs"
+  },
+  "devDependencies": {
+    "@mdi/js": "^7.4.47",
+    "playwright": "^1.50.0"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

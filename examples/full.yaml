@@ -1,0 +1,18 @@
+# Every option. All of them are optional: entities left out are found
+# automatically on the selected printer.
+type: custom:prusalink-printer-card
+device: 0123456789abcdef0123456789abcdef   # pick it in the visual editor
+name: Workshop printer                     # default: device name
+subtitle: MK4S                             # default: device model; "" hides it
+camera_entity: camera.printer_live         # optional live camera (not part of PrusaLink)
+energy_entity: sensor.printer_energy_today # optional energy sensor
+hours_to_show: 3
+show_media: true
+show_charts: true
+show_details: true
+show_actions: true
+# Overrides of single PrusaLink entities (normally not needed):
+# status_entity, progress_entity, file_entity, material_entity, speed_entity,
+# start_entity, finish_entity, nozzle_entity, nozzle_target_entity, bed_entity,
+# bed_target_entity, fan_print_entity, fan_hotend_entity, nozzle_diameter_entity,
+# preview_entity, pause_entity, resume_entity, continue_entity, cancel_entity
