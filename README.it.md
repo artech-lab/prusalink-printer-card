@@ -12,6 +12,8 @@ l'[integrazione PrusaLink](https://www.home-assistant.io/integrations/prusalink/
 del lavoro, progresso, tempo rimanente, grafici delle temperature, ventole e comandi di stampa in un'unica
 card. Aggiungila e trova la stampante da sola: niente helper, niente YAML, niente riavvii.
 
+Progetto della comunità non ufficiale, non affiliato né approvato da Prusa Research.
+
 <img src="https://raw.githubusercontent.com/artech-lab/prusalink-printer-card/main/images/preview.png" alt="La card con dati dimostrativi: stampa con camera live, pausa con anteprima del lavoro, inattiva" width="760">
 
 <sub>Schermate realizzate con dati dimostrativi.</sub>
@@ -36,7 +38,7 @@ card. Aggiungila e trova la stampante da sola: niente helper, niente YAML, nient
 
 - Home Assistant 2024.8 o successivo.
 - Una stampante aggiunta con l'integrazione **PrusaLink** (Prusa MK4/MK4S, MK3.9/MK3.5, MINI, XL, Core One e
-  le altre stampanti con PrusaLink).
+  le altre stampanti con PrusaLink). Testata su una Core One.
 
 ## Installazione
 

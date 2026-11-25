@@ -12,6 +12,8 @@ A Home Assistant dashboard card for 3D printers connected through the
 progress, remaining time, temperature charts, fans and job controls in one card. Add it and it finds your
 printer by itself: no helpers, no YAML, no restarts.
 
+Unofficial community project, not affiliated with or endorsed by Prusa Research.
+
 <img src="https://raw.githubusercontent.com/artech-lab/prusalink-printer-card/main/images/preview.png" alt="The card with demo data: printing with a live camera, paused with the job preview, idle" width="760">
 
 <sub>Screenshots made with demo data.</sub>
@@ -36,7 +38,7 @@ printer by itself: no helpers, no YAML, no restarts.
 
 - Home Assistant 2024.8 or newer.
 - A printer added with the core **PrusaLink** integration (Prusa MK4/MK4S, MK3.9/MK3.5, MINI, XL,
-  Core One and other printers running PrusaLink).
+  Core One and other printers running PrusaLink). Tested on a Core One.
 
 ## Installation
 
