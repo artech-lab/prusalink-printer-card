@@ -21,11 +21,9 @@
   "scripts": {
     "check": "node --check dist/prusalink-printer-card.js",
     "test": "node --test tests/card.test.mjs",
-    "test:e2e": "node tests/e2e.mjs",
-    "screenshots": "node scripts/screenshots.cjs"
+    "test:e2e": "node tests/e2e.mjs"
   },
   "devDependencies": {
-    "@mdi/js": "^7.4.47",
     "playwright": "^1.50.0"
   },
   "engines": {

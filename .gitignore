@@ -3,5 +3,11 @@ test-results/
 *.log
 .DS_Store
 Thumbs.db
-.claude/settings.local.json
+
+# Maintainer-only files
+.claude/
+.vscode/
+CLAUDE.md
 CLAUDE.local.md
+PUBLISHING.md
+scripts/
