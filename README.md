@@ -166,7 +166,7 @@ The state of a slot, from the highest priority:
 | Loading | the slot is in use and `feeder_entity` has a value | theme warning colour |
 | In use | `active_entity` is `on` | theme success colour |
 | Ready | the slot has a material | theme info colour |
-| Empty | the material is empty or `unknown` (dashed border) | theme disabled colour |
+| Empty | the material is empty or `unknown` (dashed ring around the icon) | theme disabled colour |
 | Unavailable | the material entity is unavailable or does not exist (faded) | theme disabled colour |
 
 The heading counts the slots holding a material (Ready, In use, Loading, Error). Up to five slots fit in a

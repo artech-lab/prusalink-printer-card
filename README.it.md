@@ -171,7 +171,7 @@ Lo stato di uno slot, dalla priorità più alta:
 | Carico-scarico | lo slot è in uso e `feeder_entity` ha un valore | colore di avviso del tema |
 | In uso | `active_entity` vale `on` | colore di successo del tema |
 | Pronto | lo slot ha un materiale | colore informativo del tema |
-| Vuoto | il materiale è vuoto o `unknown` (bordo tratteggiato) | colore disattivato del tema |
+| Vuoto | il materiale è vuoto o `unknown` (cerchio tratteggiato attorno all'icona) | colore disattivato del tema |
 | Non disponibile | l'entità del materiale non è disponibile o non esiste (attenuato) | colore disattivato del tema |
 
 L'intestazione conta gli slot con un materiale (Pronto, In uso, Carico-scarico, Errore). In una riga stanno

@@ -936,9 +936,10 @@ ha-card { overflow: hidden; padding: 0; height: 100%; }
 .cell .ic.spin ha-icon { animation: ppcspin 1s linear infinite; transform-origin: 50% 50%; will-change: transform; }
 .mgrid { display: grid; grid-template-columns: repeat(var(--cols, 5), minmax(0, 1fr)); gap: 8px; }
 @container (max-width: 359px) { .mgrid { grid-template-columns: repeat(var(--cols-s, 3), minmax(0, 1fr)); } }
-.slot { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 4px; border-radius: 10px;
-  min-width: 0; box-sizing: border-box; border: 1px solid var(--divider-color);
-  background: color-mix(in srgb, var(--primary-text-color) 4%, transparent); }
+/* Same look as the detail tiles: secondary background, no border. */
+.slot { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 4px; border-radius: 12px;
+  min-width: 0; box-sizing: border-box;
+  background: var(--ha-card-background-secondary, rgba(var(--rgb-primary-text-color, 0, 0, 0), .045)); }
 .slot .sl { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--secondary-text-color);
   max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .slot .ring { width: 44px; height: 44px; border-radius: 50%; flex: none; display: flex; align-items: center;
@@ -948,10 +949,9 @@ ha-card { overflow: hidden; padding: 0; height: 100%; }
   text-overflow: ellipsis; white-space: nowrap; }
 .slot .mn.none { color: var(--secondary-text-color); }
 .slot .st { font-size: 11px; line-height: 1.25; color: var(--c); max-width: 100%; text-align: center; overflow-wrap: anywhere; }
-.slot.s-active, .slot.s-feeding, .slot.s-error { background: color-mix(in srgb, var(--c) 12%, transparent);
-  border-color: color-mix(in srgb, var(--c) 60%, transparent); }
-.slot.s-empty { background: transparent; border-style: dashed; }
-.slot.s-empty .ring { background: transparent; }
+.slot.s-active, .slot.s-feeding, .slot.s-error { background: color-mix(in srgb, var(--c) 16%, transparent); }
+.slot.s-empty .ring { background: transparent; box-sizing: border-box;
+  border: 1.5px dashed color-mix(in srgb, var(--c) 50%, transparent); }
 .slot.s-unavailable { opacity: .4; }
 @keyframes ppcpulse {
   0% { box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 30%, transparent), 0 0 0 0 color-mix(in srgb, var(--c) 45%, transparent); }
@@ -959,13 +959,12 @@ ha-card { overflow: hidden; padding: 0; height: 100%; }
 }
 .slot.s-active .ring { box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 30%, transparent); animation: ppcpulse 2s ease-out infinite; }
 @media (prefers-reduced-motion: reduce) { .cell .ic.spin ha-icon, .slot.s-active .ring { animation: none; } }
-.ntile { display: grid; grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr)); border: 1px solid var(--divider-color);
-  border-radius: 10px; overflow: hidden;
-  background: var(--ha-card-background-secondary, rgba(var(--rgb-primary-text-color, 0, 0, 0), .045)); }
-/* Compact like the detail tiles: icon and label on one line, then value and detail. */
+.ntile { display: grid; grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr)); gap: 8px; }
+/* Compact like the detail tiles, with the same background and no border: icon and label on one line,
+   then value and detail. */
 .ncol { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "i l" "v v" "d d";
-  column-gap: 6px; align-items: center; padding: 8px 10px; min-width: 0; }
-.ncol + .ncol { border-left: 1px solid var(--divider-color); }
+  column-gap: 6px; align-items: center; padding: 8px 10px; min-width: 0; border-radius: 12px;
+  background: var(--ha-card-background-secondary, rgba(var(--rgb-primary-text-color, 0, 0, 0), .045)); }
 .ncol .ni { grid-area: i; --mdc-icon-size: 18px; display: block; width: 18px; height: 18px; line-height: 0; margin: -1px 0;
   color: var(--c); }
 .ncol .nl { grid-area: l; }
@@ -983,7 +982,6 @@ ha-card { overflow: hidden; padding: 0; height: 100%; }
 .nscale i.on { background: var(--info-color, #03a9f4); }
 @container (max-width: 339px) {
   .ntile { grid-template-columns: minmax(0, 1fr); }
-  .ncol + .ncol { border-left: none; border-top: 1px solid var(--divider-color); }
   .ncol .nd-none { display: none; }
 }
 .acts { display: flex; gap: 8px; padding: 0 12px 14px; }

@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- Material slots and nozzle columns have no border any more and use the same background and rounded
+  corners as the detail tiles; the nozzle columns are now separate tiles. An empty slot is shown by a
+  dashed ring around its icon.
+
 ## [1.1.0] - 2026-12-12
 
 ### Added
