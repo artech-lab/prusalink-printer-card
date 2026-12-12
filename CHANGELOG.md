@@ -8,6 +8,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- The card source is now UTF-8: translations no longer need `\uXXXX` escapes. CI checks the encoding
+  and rejects invisible or bidirectional control characters.
 - Material slots and nozzle columns have no border any more and use the same background and rounded
   corners as the detail tiles; the nozzle columns are now separate tiles. An empty slot is shown by a
   dashed ring around its icon.

@@ -238,8 +238,9 @@ scegli.
 
 La card segue la lingua del profilo utente di Home Assistant: sono inclusi italiano e inglese, le altre
 lingue usano l'inglese. Per aggiungerne una copia il blocco `en` di `PPC_I18N` in
-[`dist/prusalink-printer-card.js`](dist/prusalink-printer-card.js), traduci le stringhe e apri una pull
-request: i test unitari controllano che ci siano tutte le chiavi e i segnaposto.
+[`dist/prusalink-printer-card.js`](dist/prusalink-printer-card.js), traduci le stringhe (scrivi lettere accentate e
+simboli così come sono, senza escape: il file è UTF-8) e apri una pull request: i test unitari controllano
+che ci siano tutte le chiavi e i segnaposto.
 
 ## Risoluzione dei problemi
 

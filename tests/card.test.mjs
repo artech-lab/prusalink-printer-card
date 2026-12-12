@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
 import { execFileSync } from "node:child_process";
+import { checkEncoding } from "./check-encoding.mjs";
 
 process.env.TZ = "UTC";
 
@@ -77,8 +78,26 @@ test("no wording that suggests an official product", () => {
   assert.doesNotMatch(texts, /\b(official|ufficiale|certified|certificat|endorsed|approvat|supported by|made for prusa)/i);
 });
 
-test("source file is plain ASCII", () => {
-  assert.ok(/^[\x00-\x7F]*$/.test(src));
+test("source file is clean UTF-8 (no BOM, LF, no invisible characters)", () => {
+  const file = new URL("../dist/prusalink-printer-card.js", import.meta.url);
+  assert.deepEqual(checkEncoding(readFileSync(file)), []);
+});
+
+test("the encoding check rejects invisible, bidirectional and malformed text", () => {
+  assert.deepEqual(checkEncoding('const s = "Düse 0.4 mm · 215 °C — ok";\n'), []);
+  const cases = [
+    ["bidi override", 'const s = "a\u202Eb";\n', "1:13 U+202E"],
+    ["zero-width space", 'x\n"a\u200Bb"\n', "2:3 U+200B"],
+    ["byte order mark", '\uFEFFconst s = 1;\n', "1:1 U+FEFF"],
+    ["no-break space", 'const\u00A0s = 1;\n', "1:6 U+00A0"],
+    ["CRLF", "const s = 1;\r\nconst t = 2;\n", "1:13 U+000D"],
+    ["control character", 'const s = "\u0007";\n', "1:12 U+0007"]
+  ];
+  for (const [name, text, where] of cases) {
+    const problems = checkEncoding(text);
+    assert.ok(problems.some((p) => p.startsWith(where)), name + ": " + JSON.stringify(problems));
+  }
+  assert.match(checkEncoding(Buffer.from([0x61, 0xc3, 0x28, 0x0a]))[0], /invalid UTF-8/);
 });
 
 test("every language has exactly the keys of the English dictionary", () => {
