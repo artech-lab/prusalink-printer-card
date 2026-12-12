@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-12
+
 ### Added
 
 - Materials section for filament changers (MMU): one block per slot with the slot name, a spool icon
@@ -69,5 +71,6 @@ First public release.
 - Warning in the browser console when two copies of the card are loaded.
 - Unit tests, browser end-to-end tests, HACS validation and release workflows.
 
-[Unreleased]: https://github.com/artech-lab/prusalink-printer-card/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/artech-lab/prusalink-printer-card/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/artech-lab/prusalink-printer-card/releases/tag/v1.1.0
 [1.0.0]: https://github.com/artech-lab/prusalink-printer-card/releases/tag/v1.0.0
