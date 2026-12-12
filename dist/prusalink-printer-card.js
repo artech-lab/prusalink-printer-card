@@ -28,7 +28,7 @@
  * are written as \u escapes with a comment; `npm test` checks the encoding.
  */
 
-const PPC_VERSION = "1.1.0";
+const PPC_VERSION = "1.2.0";
 const PPC_TAG = "prusalink-printer-card";
 const PPC_EDITOR_TAG = PPC_TAG + "-editor";
 const PPC_REPO_URL = "https://github.com/artech-lab/prusalink-printer-card";

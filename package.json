@@ -1,6 +1,6 @@
 {
   "name": "prusalink-printer-card",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Unofficial community card for 3D printers connected through the PrusaLink integration, with optional MMU and nozzle data from the Prusa Connect (on-premise) integration: camera, progress, temperatures and job controls.",
   "private": true,
   "license": "GPL-3.0-or-later",
