@@ -2,7 +2,7 @@
 
 *Progetto della comunità non ufficiale. Funziona con PrusaLink; dati facoltativi su MMU e ugello da Prusa Connect (on-premise).*
 
-[![HACS Custom](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://hacs.xyz/docs/faq/custom_repositories/)
+[![HACS Default](https://img.shields.io/badge/HACS-Default-41BDF5.svg)](https://hacs.xyz/)
 [![GitHub release](https://img.shields.io/github/v/release/artech-lab/prusalink-printer-card)](https://github.com/artech-lab/prusalink-printer-card/releases)
 [![Validate](https://github.com/artech-lab/prusalink-printer-card/actions/workflows/validate.yml/badge.svg)](https://github.com/artech-lab/prusalink-printer-card/actions/workflows/validate.yml)
 [![Licenza: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE)
@@ -60,9 +60,9 @@ niente riavvii.
 
 [![Apri la tua istanza di Home Assistant e questo repository in HACS.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=artech-lab&repository=prusalink-printer-card&category=plugin)
 
-1. Premi il pulsante qui sopra, oppure in HACS apri il menu (⋮) > **Repository personalizzati** e aggiungi
-   `https://github.com/artech-lab/prusalink-printer-card` con tipo **Dashboard**.
-2. Scarica **Printer Card for PrusaLink**.
+1. Premi il pulsante qui sopra, oppure apri HACS e cerca **Printer Card for PrusaLink** (non serve
+   aggiungere un repository personalizzato: la card è nello store predefinito di HACS).
+2. Scaricala.
 3. Ricarica il browser (o riavvia l'app).
 
 Da Home Assistant 2026.11 HACS è integrato come **Marketplace**: i passaggi sono gli stessi.
