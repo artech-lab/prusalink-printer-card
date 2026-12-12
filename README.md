@@ -38,7 +38,7 @@ finds your printer by itself: no helpers, no YAML, no restarts.
     nozzle diameter and an optional energy sensor.
 - **Job controls**: Pause, Resume, Continue (after an attention prompt) and Cancel, with a confirmation tap
   before cancelling.
-- **English and Italian**, following the language, number and time format of your Home Assistant profile.
+- **English, Italian and German**, following the language, number and time format of your Home Assistant profile.
 - **Native look**: theme colours, light and dark mode, sections layout, keyboard accessible, a visual editor
   for every option.
 
@@ -230,8 +230,8 @@ never searched: they are only those you choose.
 
 ## Languages
 
-The card follows the language of your Home Assistant user profile: English and Italian are included, any
-other language falls back to English. To add one, copy the `en` block of `PPC_I18N` in
+The card follows the language of your Home Assistant user profile: English, Italian and German are
+included, any other language falls back to English. To add one, copy the `en` block of `PPC_I18N` in
 [`dist/prusalink-printer-card.js`](dist/prusalink-printer-card.js), translate the strings (write accented letters and
 symbols as they are, no escapes needed: the file is UTF-8) and open a pull request: the unit tests check that
 every key and placeholder is present.

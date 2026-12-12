@@ -40,7 +40,7 @@ niente riavvii.
     ai giri), diametro dell'ugello e un sensore di energia facoltativo.
 - **Comandi**: Pausa, Riprendi, Continua (dopo una richiesta di attenzione) e Annulla, con un tocco di
   conferma prima di annullare.
-- **Italiano e inglese**, secondo lingua, formato dei numeri e dell'ora del tuo profilo di Home Assistant.
+- **Italiano, inglese e tedesco**, secondo lingua, formato dei numeri e dell'ora del tuo profilo di Home Assistant.
 - **Aspetto nativo**: colori del tema, modalità chiara e scura, layout a sezioni, utilizzabile da tastiera,
   editor visuale per ogni opzione.
 
@@ -236,8 +236,8 @@ scegli.
 
 ## Lingue
 
-La card segue la lingua del profilo utente di Home Assistant: sono inclusi italiano e inglese, le altre
-lingue usano l'inglese. Per aggiungerne una copia il blocco `en` di `PPC_I18N` in
+La card segue la lingua del profilo utente di Home Assistant: sono inclusi italiano, inglese e
+tedesco, le altre lingue usano l'inglese. Per aggiungerne una copia il blocco `en` di `PPC_I18N` in
 [`dist/prusalink-printer-card.js`](dist/prusalink-printer-card.js), traduci le stringhe (scrivi lettere accentate e
 simboli così come sono, senza escape: il file è UTF-8) e apri una pull request: i test unitari controllano
 che ci siano tutte le chiavi e i segnaposto.

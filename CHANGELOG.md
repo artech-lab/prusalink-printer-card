@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- German translation of the card and of the visual editor, contributed by @xshrekx in #1.
+
 ### Changed
 
 - The card source is now UTF-8: translations no longer need `\uXXXX` escapes. CI checks the encoding
