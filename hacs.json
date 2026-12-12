@@ -1,5 +1,5 @@
 {
-  "name": "PrusaLink Printer Card",
+  "name": "Printer Card for PrusaLink",
   "filename": "prusalink-printer-card.js",
   "render_readme": true,
   "homeassistant": "2024.8.0"

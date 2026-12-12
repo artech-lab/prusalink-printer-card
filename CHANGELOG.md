@@ -6,6 +6,47 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-12
+
+### Added
+
+- Materials section for filament changers (MMU): one block per slot with the slot name, a spool icon
+  coloured by state, the material and the state (in use, ready, empty, loading, error, unavailable), plus
+  a "N of T slots loaded" count. Up to five slots per row, three on narrow cards.
+- Options `show_materials`, `feeder_entity` and `materials` (`material_entity`, `active_entity`, `name`),
+  all editable in a new **Materials (MMU slots)** section of the visual editor with add, remove and
+  reorder buttons. The slot entities are chosen by hand; the editor proposes the matching
+  `binary_sensor.<base>_slot_<n>_active` when it exists.
+- Nozzle section: one tile with up to three columns, Diameter (with a 0.25 / 0.4 / 0.6 / 0.8 mm scale),
+  Tip (hardened or standard) and Flow (high-flow or standard). Unknown values are shown as "—", never as
+  "no". Columns are stacked on narrow cards.
+- Options `show_nozzle`, `nozzle_hardened_entity` and `nozzle_high_flow_entity`, chosen by hand in a new
+  **Nozzle** panel of the editor together with `nozzle_diameter_entity`; picking one of the
+  `..._tool_<n>_...` entities proposes the other two when they exist.
+
+- A personal-data check in the unit tests: tracked files must not contain serial-like entity ids, local
+  user paths, private addresses or e-mail addresses, and images must carry no metadata.
+
+### Changed
+
+- The card is grouped into sections with the same heading and spacing, in this order: Materials,
+  Temperatures, Nozzle, Details, then the job buttons. A divider is drawn only between two visible sections;
+  `show_charts` and `show_details` hide the whole section, heading included.
+- The nozzle section is as compact as the detail tiles.
+- The nozzle diameter tile of the details is hidden while the nozzle section shows the diameter.
+- The PrusaLink material tile of the details is hidden while the materials section is shown.
+- The job preview takes the proportions of its thumbnail (between 4 / 5 and 21 / 9), without black bands;
+  the "Preview" label always sits at the top right.
+- The percentage is no longer drawn over the image: it stays in the header and in the progress bar.
+- In the visual editor the nozzle diameter override moved from the advanced entities to the **Nozzle** panel.
+- Renamed the display name to **Printer Card for PrusaLink** (tag `custom:prusalink-printer-card` and file
+  name unchanged), with a description that marks the card as an unofficial community project.
+- Documented Prusa Connect (on-premise) as an optional, separate source for MMU and nozzle data; the card
+  never connects to any cloud service.
+- Neutral console banner colour and neutral demo printer ("FDM printer"); trademarks are used only to
+  describe compatibility.
+- Updated the screenshots (neutral demo printer, no metadata in the images), with a new full-card image.
+
 ## [1.0.0] - 2026-11-15
 
 First public release.
@@ -30,5 +71,6 @@ First public release.
 - Warning in the browser console when two copies of the card are loaded.
 - Unit tests, browser end-to-end tests, HACS validation and release workflows.
 
-[Unreleased]: https://github.com/artech-lab/prusalink-printer-card/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/artech-lab/prusalink-printer-card/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/artech-lab/prusalink-printer-card/releases/tag/v1.1.0
 [1.0.0]: https://github.com/artech-lab/prusalink-printer-card/releases/tag/v1.0.0
