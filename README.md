@@ -2,7 +2,7 @@
 
 *Unofficial community project. Works with PrusaLink; optional MMU and nozzle data from Prusa Connect (on-premise).*
 
-[![HACS Custom](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://hacs.xyz/docs/faq/custom_repositories/)
+[![HACS Default](https://img.shields.io/badge/HACS-Default-41BDF5.svg)](https://hacs.xyz/)
 [![GitHub release](https://img.shields.io/github/v/release/artech-lab/prusalink-printer-card)](https://github.com/artech-lab/prusalink-printer-card/releases)
 [![Validate](https://github.com/artech-lab/prusalink-printer-card/actions/workflows/validate.yml/badge.svg)](https://github.com/artech-lab/prusalink-printer-card/actions/workflows/validate.yml)
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE)
@@ -57,9 +57,9 @@ finds your printer by itself: no helpers, no YAML, no restarts.
 
 [![Open your Home Assistant instance and open this repository in HACS.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=artech-lab&repository=prusalink-printer-card&category=plugin)
 
-1. Click the button above, or in HACS open the menu (⋮) > **Custom repositories** and add
-   `https://github.com/artech-lab/prusalink-printer-card` with type **Dashboard**.
-2. Download **Printer Card for PrusaLink**.
+1. Click the button above, or open HACS and search for **Printer Card for PrusaLink** (no custom
+   repository needed: the card is in the HACS default store).
+2. Download it.
 3. Reload the browser (or restart the companion app).
 
 From Home Assistant 2026.11, HACS is built in as the **Marketplace**: the steps are the same.
@@ -166,7 +166,7 @@ The state of a slot, from the highest priority:
 | Loading | the slot is in use and `feeder_entity` has a value | theme warning colour |
 | In use | `active_entity` is `on` | theme success colour |
 | Ready | the slot has a material | theme info colour |
-| Empty | the material is empty or `unknown` (dashed border) | theme disabled colour |
+| Empty | the material is empty or `unknown` (dashed ring around the icon) | theme disabled colour |
 | Unavailable | the material entity is unavailable or does not exist (faded) | theme disabled colour |
 
 The heading counts the slots holding a material (Ready, In use, Loading, Error). Up to five slots fit in a
@@ -232,8 +232,9 @@ never searched: they are only those you choose.
 
 The card follows the language of your Home Assistant user profile: English, Italian and German are
 included, any other language falls back to English. To add one, copy the `en` block of `PPC_I18N` in
-[`dist/prusalink-printer-card.js`](dist/prusalink-printer-card.js), translate the strings and open a pull
-request: the unit tests check that every key and placeholder is present.
+[`dist/prusalink-printer-card.js`](dist/prusalink-printer-card.js), translate the strings (write accented letters and
+symbols as they are, no escapes needed: the file is UTF-8) and open a pull request: the unit tests check that
+every key and placeholder is present.
 
 ## Troubleshooting
 

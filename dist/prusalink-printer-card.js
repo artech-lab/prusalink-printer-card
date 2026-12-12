@@ -24,7 +24,8 @@
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  *
- * The source is plain ASCII: non-ASCII characters are written as \u escapes.
+ * The source is UTF-8 (no BOM, LF). Invisible or special-whitespace characters
+ * are written as \u escapes with a comment; `npm test` checks the encoding.
  */
 
 const PPC_VERSION = "1.1.0";
@@ -39,10 +40,10 @@ const PPC_CARD_DESCRIPTION = "Unofficial community card for 3D printers connecte
   "with optional MMU and nozzle data from the Prusa Connect (on-premise) integration: camera, progress, " +
   "temperatures and job controls.";
 const PPC_BANNER_COLOR = "#03a9f4";
-const PPC_DEG = "\u00b0";
-const PPC_ARROW = "\u2192";
-const PPC_DOT = "\u00b7";
-const PPC_DASH = "\u2014";
+const PPC_DEG = "°";
+const PPC_ARROW = "→";
+const PPC_DOT = "·";
+const PPC_DASH = "—";
 const PPC_MEDIA_REFRESH = 5000;
 const PPC_HISTORY_REFRESH = 60000;
 
@@ -161,7 +162,7 @@ const PPC_I18N = {
     fan_print: "Print fan",
     fan_hotend: "Hotend fan",
     fan_off: "Off",
-    nozzle_diameter: "Nozzle \u00d8",
+    nozzle_diameter: "Nozzle Ø",
     energy: "Energy",
     pause: "Pause",
     resume: "Resume",
@@ -270,11 +271,11 @@ const PPC_I18N = {
     finish: "Fine stimata",
     any_moment: "a momenti",
     material: "Materiale",
-    speed: "Velocit\u00e0",
+    speed: "Velocità",
     fan_print: "Vent. stampa",
     fan_hotend: "Vent. hotend",
     fan_off: "Ferma",
-    nozzle_diameter: "Ugello \u00d8",
+    nozzle_diameter: "Ugello Ø",
     energy: "Energia",
     pause: "Pausa",
     resume: "Riprendi",
@@ -324,13 +325,13 @@ const PPC_I18N = {
     ed_show_charts: "Grafici delle temperature",
     ed_show_details: "Dettagli",
     ed_show_actions: "Pulsanti di azione",
-    ed_entities: "Entit\u00e0 (avanzate)",
-    ed_entities_hint: "Lascia vuoto per usare le entit\u00e0 della stampante selezionata.",
+    ed_entities: "Entità (avanzate)",
+    ed_entities_hint: "Lascia vuoto per usare le entità della stampante selezionata.",
     ed_status_entity: "Stato della stampante",
     ed_progress_entity: "Progresso",
     ed_file_entity: "Nome del file",
     ed_material_entity: "Materiale",
-    ed_speed_entity: "Velocit\u00e0 di stampa",
+    ed_speed_entity: "Velocità di stampa",
     ed_start_entity: "Inizio stampa",
     ed_finish_entity: "Fine stampa",
     ed_nozzle_entity: "Temperatura ugello",
@@ -346,16 +347,16 @@ const PPC_I18N = {
     ed_continue_entity: "Pulsante continua",
     ed_cancel_entity: "Pulsante annulla",
     ed_materials: "Materiali (slot MMU)",
-    ed_materials_hint: "Scegli a mano le entit\u00e0 di ogni slot, ad esempio i sensori degli slot dell'integrazione Prusa Connect (on-premise), da installare a parte. PrusaLink non li fornisce.",
+    ed_materials_hint: "Scegli a mano le entità di ogni slot, ad esempio i sensori degli slot dell'integrazione Prusa Connect (on-premise), da installare a parte. PrusaLink non li fornisce.",
     ed_show_materials: "Mostra i materiali",
     ed_feeder_entity: "Operazione del caricatore (facoltativa)",
     ed_active_entity: "Slot attivo (facoltativo)",
     ed_add_slot: "Aggiungi slot",
     ed_move_up: "Sposta su",
-    ed_move_down: "Sposta gi\u00f9",
+    ed_move_down: "Sposta giù",
     ed_remove: "Elimina",
     ed_nozzle: "Ugello",
-    ed_nozzle_hint: "Scegli a mano le entit\u00e0, ad esempio i sensori dell'utensile dell'integrazione Prusa Connect (on-premise), da installare a parte. Il diametro scelto qui vale anche per il riquadro del diametro ugello nei dettagli.",
+    ed_nozzle_hint: "Scegli a mano le entità, ad esempio i sensori dell'utensile dell'integrazione Prusa Connect (on-premise), da installare a parte. Il diametro scelto qui vale anche per il riquadro del diametro ugello nei dettagli.",
     ed_show_nozzle: "Mostra l'ugello",
     ed_nozzle_hardened_entity: "Ugello indurito (sensore binario)",
     ed_nozzle_high_flow_entity: "Ugello high-flow (sensore binario)"
@@ -709,7 +710,7 @@ function ppcMaterialsVisible(config) {
 
 /* Signature of everything the materials section depends on. */
 function ppcMatSig(hass, config, statusId) {
-  const raw = function (id) { const v = ppcRaw(hass, id); return v === null ? "\u0000" : v; };
+  const raw = function (id) { const v = ppcRaw(hass, id); return v === null ? "\u0000" : v; }; // NUL: marks a missing entity in the signature
   return ppcMatList(config).map(function (m) {
     if (!m || typeof m !== "object") return "";
     return [m.name, m.material_entity, raw(m.material_entity), m.active_entity, raw(m.active_entity)].join("~");
@@ -859,7 +860,7 @@ function ppcNozSig(hass, config, locale) {
     const id = config[k];
     if (!id) return "";
     const s = hass && hass.states && hass.states[id];
-    return id + "=" + (s ? s.state + "~" + ((s.attributes && s.attributes.unit_of_measurement) || "") : "\u0000");
+    return id + "=" + (s ? s.state + "~" + ((s.attributes && s.attributes.unit_of_measurement) || "") : "\u0000"); // NUL: marks a missing entity in the signature
   }).join("|") + "#" + locale;
 }
 
@@ -1049,9 +1050,10 @@ ha-card { overflow: hidden; padding: 0; height: 100%; }
 .cell .ic.spin ha-icon { animation: ppcspin 1s linear infinite; transform-origin: 50% 50%; will-change: transform; }
 .mgrid { display: grid; grid-template-columns: repeat(var(--cols, 5), minmax(0, 1fr)); gap: 8px; }
 @container (max-width: 359px) { .mgrid { grid-template-columns: repeat(var(--cols-s, 3), minmax(0, 1fr)); } }
-.slot { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 4px; border-radius: 10px;
-  min-width: 0; box-sizing: border-box; border: 1px solid var(--divider-color);
-  background: color-mix(in srgb, var(--primary-text-color) 4%, transparent); }
+/* Same look as the detail tiles: secondary background, no border. */
+.slot { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 4px; border-radius: 12px;
+  min-width: 0; box-sizing: border-box;
+  background: var(--ha-card-background-secondary, rgba(var(--rgb-primary-text-color, 0, 0, 0), .045)); }
 .slot .sl { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--secondary-text-color);
   max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .slot .ring { width: 44px; height: 44px; border-radius: 50%; flex: none; display: flex; align-items: center;
@@ -1061,10 +1063,9 @@ ha-card { overflow: hidden; padding: 0; height: 100%; }
   text-overflow: ellipsis; white-space: nowrap; }
 .slot .mn.none { color: var(--secondary-text-color); }
 .slot .st { font-size: 11px; line-height: 1.25; color: var(--c); max-width: 100%; text-align: center; overflow-wrap: anywhere; }
-.slot.s-active, .slot.s-feeding, .slot.s-error { background: color-mix(in srgb, var(--c) 12%, transparent);
-  border-color: color-mix(in srgb, var(--c) 60%, transparent); }
-.slot.s-empty { background: transparent; border-style: dashed; }
-.slot.s-empty .ring { background: transparent; }
+.slot.s-active, .slot.s-feeding, .slot.s-error { background: color-mix(in srgb, var(--c) 16%, transparent); }
+.slot.s-empty .ring { background: transparent; box-sizing: border-box;
+  border: 1.5px dashed color-mix(in srgb, var(--c) 50%, transparent); }
 .slot.s-unavailable { opacity: .4; }
 @keyframes ppcpulse {
   0% { box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 30%, transparent), 0 0 0 0 color-mix(in srgb, var(--c) 45%, transparent); }
@@ -1072,13 +1073,12 @@ ha-card { overflow: hidden; padding: 0; height: 100%; }
 }
 .slot.s-active .ring { box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 30%, transparent); animation: ppcpulse 2s ease-out infinite; }
 @media (prefers-reduced-motion: reduce) { .cell .ic.spin ha-icon, .slot.s-active .ring { animation: none; } }
-.ntile { display: grid; grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr)); border: 1px solid var(--divider-color);
-  border-radius: 10px; overflow: hidden;
-  background: var(--ha-card-background-secondary, rgba(var(--rgb-primary-text-color, 0, 0, 0), .045)); }
-/* Compact like the detail tiles: icon and label on one line, then value and detail. */
+.ntile { display: grid; grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr)); gap: 8px; }
+/* Compact like the detail tiles, with the same background and no border: icon and label on one line,
+   then value and detail. */
 .ncol { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "i l" "v v" "d d";
-  column-gap: 6px; align-items: center; padding: 8px 10px; min-width: 0; }
-.ncol + .ncol { border-left: 1px solid var(--divider-color); }
+  column-gap: 6px; align-items: center; padding: 8px 10px; min-width: 0; border-radius: 12px;
+  background: var(--ha-card-background-secondary, rgba(var(--rgb-primary-text-color, 0, 0, 0), .045)); }
 .ncol .ni { grid-area: i; --mdc-icon-size: 18px; display: block; width: 18px; height: 18px; line-height: 0; margin: -1px 0;
   color: var(--c); }
 .ncol .nl { grid-area: l; }
@@ -1096,7 +1096,6 @@ ha-card { overflow: hidden; padding: 0; height: 100%; }
 .nscale i.on { background: var(--info-color, #03a9f4); }
 @container (max-width: 339px) {
   .ntile { grid-template-columns: minmax(0, 1fr); }
-  .ncol + .ncol { border-left: none; border-top: 1px solid var(--divider-color); }
   .ncol .nd-none { display: none; }
 }
 .acts { display: flex; gap: 8px; padding: 0 12px 14px; }

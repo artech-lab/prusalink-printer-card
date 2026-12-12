@@ -2,7 +2,7 @@
 
 *Progetto della comunità non ufficiale. Funziona con PrusaLink; dati facoltativi su MMU e ugello da Prusa Connect (on-premise).*
 
-[![HACS Custom](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://hacs.xyz/docs/faq/custom_repositories/)
+[![HACS Default](https://img.shields.io/badge/HACS-Default-41BDF5.svg)](https://hacs.xyz/)
 [![GitHub release](https://img.shields.io/github/v/release/artech-lab/prusalink-printer-card)](https://github.com/artech-lab/prusalink-printer-card/releases)
 [![Validate](https://github.com/artech-lab/prusalink-printer-card/actions/workflows/validate.yml/badge.svg)](https://github.com/artech-lab/prusalink-printer-card/actions/workflows/validate.yml)
 [![Licenza: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE)
@@ -60,9 +60,9 @@ niente riavvii.
 
 [![Apri la tua istanza di Home Assistant e questo repository in HACS.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=artech-lab&repository=prusalink-printer-card&category=plugin)
 
-1. Premi il pulsante qui sopra, oppure in HACS apri il menu (⋮) > **Repository personalizzati** e aggiungi
-   `https://github.com/artech-lab/prusalink-printer-card` con tipo **Dashboard**.
-2. Scarica **Printer Card for PrusaLink**.
+1. Premi il pulsante qui sopra, oppure apri HACS e cerca **Printer Card for PrusaLink** (non serve
+   aggiungere un repository personalizzato: la card è nello store predefinito di HACS).
+2. Scaricala.
 3. Ricarica il browser (o riavvia l'app).
 
 Da Home Assistant 2026.11 HACS è integrato come **Marketplace**: i passaggi sono gli stessi.
@@ -171,7 +171,7 @@ Lo stato di uno slot, dalla priorità più alta:
 | Carico-scarico | lo slot è in uso e `feeder_entity` ha un valore | colore di avviso del tema |
 | In uso | `active_entity` vale `on` | colore di successo del tema |
 | Pronto | lo slot ha un materiale | colore informativo del tema |
-| Vuoto | il materiale è vuoto o `unknown` (bordo tratteggiato) | colore disattivato del tema |
+| Vuoto | il materiale è vuoto o `unknown` (cerchio tratteggiato attorno all'icona) | colore disattivato del tema |
 | Non disponibile | l'entità del materiale non è disponibile o non esiste (attenuato) | colore disattivato del tema |
 
 L'intestazione conta gli slot con un materiale (Pronto, In uso, Carico-scarico, Errore). In una riga stanno
@@ -238,8 +238,9 @@ scegli.
 
 La card segue la lingua del profilo utente di Home Assistant: sono inclusi italiano, inglese e
 tedesco, le altre lingue usano l'inglese. Per aggiungerne una copia il blocco `en` di `PPC_I18N` in
-[`dist/prusalink-printer-card.js`](dist/prusalink-printer-card.js), traduci le stringhe e apri una pull
-request: i test unitari controllano che ci siano tutte le chiavi e i segnaposto.
+[`dist/prusalink-printer-card.js`](dist/prusalink-printer-card.js), traduci le stringhe (scrivi lettere accentate e
+simboli così come sono, senza escape: il file è UTF-8) e apri una pull request: i test unitari controllano
+che ci siano tutte le chiavi e i segnaposto.
 
 ## Risoluzione dei problemi
 

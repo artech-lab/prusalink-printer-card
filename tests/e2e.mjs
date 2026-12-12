@@ -272,8 +272,9 @@ const nozLook = () => page.evaluate(() => {
     valueOpacity: c.map((el) => cs(el.querySelector(".nv")).opacity), display: cs(c[0]).display };
 });
 let look = await nozLook();
-assert.deepEqual(look.left, ["0px", "1px", "1px"]);
-assert.equal(look.bg, "rgba(0, 0, 0, 0)", "columns are neutral, the tile has the background");
+assert.deepEqual(look.left, ["0px", "0px", "0px"], "no borders, like the detail tiles");
+assert.equal(look.bg, await page.evaluate(() => getComputedStyle(window.card.shadowRoot.querySelector("#grid .cell")).backgroundColor),
+  "every column has the background of the detail tiles");
 const heights = await page.evaluate(() => ({
   tile: window.card.shadowRoot.querySelector("#noz .ntile").getBoundingClientRect().height,
   cell: window.card.shadowRoot.querySelector("#grid .cell").getBoundingClientRect().height }));
@@ -310,7 +311,7 @@ await page.evaluate(() => { document.getElementById("host").style.width = "300px
 look = await nozLook();
 assert.equal((await tile()).tracks, 1);
 assert.deepEqual(look.left, ["0px", "0px", "0px"]);
-assert.deepEqual(look.top, ["0px", "1px", "1px"]);
+assert.deepEqual(look.top, ["0px", "0px", "0px"]);
 assert.equal(look.display, "grid");
 await page.evaluate(() => { document.getElementById("host").style.width = ""; });
 console.log("ok - nozzle: narrow card");
