@@ -1,11 +1,13 @@
 /*
- * PrusaLink Printer Card for Home Assistant
+ * Printer Card for PrusaLink: a Home Assistant dashboard card
  * https://github.com/artech-lab/prusalink-printer-card
  *
- * A dashboard card for 3D printers connected through the PrusaLink
- * integration: status, live camera and job preview, progress, remaining time
- * and estimated end, nozzle and bed temperature charts, fans, material and
- * pause / resume / continue / cancel buttons.
+ * Unofficial community project, not affiliated with, endorsed, sponsored or
+ * supported by Prusa Research. A dashboard card for 3D printers connected
+ * through the PrusaLink integration: status, live camera and job preview, progress, remaining time
+ * and estimated end, nozzle and bed temperature charts, fans, material,
+ * an optional section with the material slots of a filament changer (MMU),
+ * an optional nozzle section (diameter, hardened tip, high flow) and pause / resume / continue / cancel buttons.
  *
  * Works out of the box: the card finds the PrusaLink printer and all of its
  * entities by itself, in any language. Every entity can still be overridden.
@@ -25,11 +27,18 @@
  * The source is plain ASCII: non-ASCII characters are written as \u escapes.
  */
 
-const PPC_VERSION = "1.0.0";
+const PPC_VERSION = "1.1.0";
 const PPC_TAG = "prusalink-printer-card";
 const PPC_EDITOR_TAG = PPC_TAG + "-editor";
 const PPC_REPO_URL = "https://github.com/artech-lab/prusalink-printer-card";
 const PPC_PLATFORM = "prusalink";
+/* Display name and description in the card picker. The tag, the file name and
+   the console prefix stay "prusalink-printer-card" for existing installations. */
+const PPC_CARD_NAME = "Printer Card for PrusaLink";
+const PPC_CARD_DESCRIPTION = "Unofficial community card for 3D printers connected through the PrusaLink integration, " +
+  "with optional MMU and nozzle data from the Prusa Connect (on-premise) integration: camera, progress, " +
+  "temperatures and job controls.";
+const PPC_BANNER_COLOR = "#03a9f4";
 const PPC_DEG = "\u00b0";
 const PPC_ARROW = "\u2192";
 const PPC_DOT = "\u00b7";
@@ -42,7 +51,9 @@ const PPC_DEFAULTS = {
   show_media: true,
   show_charts: true,
   show_details: true,
-  show_actions: true
+  show_actions: true,
+  show_materials: true,
+  show_nozzle: true
 };
 
 /* Entities created by the PrusaLink integration, found through their
@@ -86,6 +97,38 @@ const PPC_STATES = {
 };
 const PPC_JOB_STATES = ["printing", "paused", "attention"];
 
+/* Material slots (MMU): state -> [colour, label key], in priority order. */
+const PPC_SLOT_STATES = {
+  error: ["var(--error-color, #db4437)", "slot_error"],
+  feeding: ["var(--warning-color, #ffa600)", "slot_feeding"],
+  active: ["var(--success-color, #4caf50)", "slot_in_use"],
+  loaded: ["var(--info-color, #03a9f4)", "slot_ready"],
+  empty: ["var(--disabled-color, #6f6f6f)", "slot_empty"],
+  unavailable: ["var(--disabled-color, #6f6f6f)", "slot_unavailable"]
+};
+/* Slots that hold a material, counted in "N of T slots loaded". */
+const PPC_SLOT_LOADED = ["error", "feeding", "active", "loaded"];
+/* States that mean "no value" for a material or a feeder operation. */
+const PPC_BLANK = ["", "unknown", "none", "null", "---"];
+/* Options of the materials section, edited outside the main ha-form. */
+const PPC_MAT_KEYS = ["show_materials", "feeder_entity", "materials"];
+const PPC_SLOT_KEYS = ["material_entity", "active_entity", "name"];
+
+/* Nozzle section: options edited in their own panel, never discovered. */
+const PPC_NOZ_KEYS = ["show_nozzle", "nozzle_diameter_entity", "nozzle_hardened_entity", "nozzle_high_flow_entity"];
+/* Entity id shape of a tool, e.g. sensor.<base>_tool_1_nozzle_diameter: used
+   only by the editor to propose the two other entities. */
+const PPC_NOZ_TWINS = {
+  nozzle_diameter_entity: ["sensor", "nozzle_diameter"],
+  nozzle_hardened_entity: ["binary_sensor", "hardened_nozzle"],
+  nozzle_high_flow_entity: ["binary_sensor", "high_flow_nozzle"]
+};
+/* Diameter scale: [diameter in mm, dot size in px]. */
+const PPC_NOZ_SIZES = [[0.25, 4], [0.4, 6], [0.6, 8], [0.8, 10]];
+/* Job preview: limits of its aspect ratio (width / height). */
+const PPC_PV_MIN = [4, 5];
+const PPC_PV_MAX = [21, 9];
+
 /* ------------------------------------------------------------------ */
 /* Localization                                                        */
 /* ------------------------------------------------------------------ */
@@ -128,6 +171,33 @@ const PPC_I18N = {
     dur_min: "{m} min",
     dur_hours: "{h}h {m}m",
     dur_days: "{d}d {h}h",
+    materials: "Materials",
+    temperatures: "Temperatures",
+    details: "Details",
+    slot: "Slot {name}",
+    slot_in_use: "In use",
+    slot_ready: "Ready",
+    slot_empty: "Empty",
+    slot_feeding: "Loading",
+    slot_error: "Error",
+    slot_unavailable: "Unavailable",
+    loaded_count: "{n} of {t} slots loaded",
+    diameter: "Diameter",
+    diameter_unknown: "diameter unknown",
+    tip: "Tip",
+    flow: "Flow",
+    hardened: "Hardened",
+    standard: "Standard",
+    abrasive_ok: "CF / GF ok",
+    no_abrasive: "No abrasives",
+    high_flow: "High-flow",
+    high_rate: "High flow rate",
+    normal_rate: "Normal flow rate",
+    tip_standard: "Standard tip",
+    tip_unknown: "Tip unknown",
+    flow_standard: "Standard flow",
+    flow_unknown: "Flow unknown",
+    nozzle_summary: "Nozzle {items}",
     not_found: "No PrusaLink printer found",
     not_found_hint: "Add the PrusaLink integration, or pick the printer in the card editor.",
     ed_device: "Printer",
@@ -161,7 +231,21 @@ const PPC_I18N = {
     ed_pause_entity: "Pause button",
     ed_resume_entity: "Resume button",
     ed_continue_entity: "Continue button",
-    ed_cancel_entity: "Cancel button"
+    ed_cancel_entity: "Cancel button",
+    ed_materials: "Materials (MMU slots)",
+    ed_materials_hint: "Pick the entities of every slot by hand, for example the slot sensors of the Prusa Connect (on-premise) integration, installed separately. PrusaLink does not provide them.",
+    ed_show_materials: "Show the materials",
+    ed_feeder_entity: "Feeder operation (optional)",
+    ed_active_entity: "Active slot (optional)",
+    ed_add_slot: "Add slot",
+    ed_move_up: "Move up",
+    ed_move_down: "Move down",
+    ed_remove: "Remove",
+    ed_nozzle: "Nozzle",
+    ed_nozzle_hint: "Pick the entities by hand, for example the tool sensors of the Prusa Connect (on-premise) integration, installed separately. The diameter chosen here is also used by the nozzle diameter tile of the details.",
+    ed_show_nozzle: "Show the nozzle",
+    ed_nozzle_hardened_entity: "Hardened nozzle (binary sensor)",
+    ed_nozzle_high_flow_entity: "High-flow nozzle (binary sensor)"
   },
   it: {
     state_printing: "In stampa",
@@ -200,6 +284,33 @@ const PPC_I18N = {
     dur_min: "{m} min",
     dur_hours: "{h}h {m}m",
     dur_days: "{d}g {h}h",
+    materials: "Materiali",
+    temperatures: "Temperature",
+    details: "Dettagli",
+    slot: "Slot {name}",
+    slot_in_use: "In uso",
+    slot_ready: "Pronto",
+    slot_empty: "Vuoto",
+    slot_feeding: "Carico-scarico",
+    slot_error: "Errore",
+    slot_unavailable: "Non disponibile",
+    loaded_count: "{n} di {t} slot caricati",
+    diameter: "Diametro",
+    diameter_unknown: "diametro non noto",
+    tip: "Punta",
+    flow: "Flusso",
+    hardened: "Indurito",
+    standard: "Standard",
+    abrasive_ok: "CF / GF ok",
+    no_abrasive: "No abrasivi",
+    high_flow: "High-flow",
+    high_rate: "Portata alta",
+    normal_rate: "Portata normale",
+    tip_standard: "Punta standard",
+    tip_unknown: "Punta non nota",
+    flow_standard: "Flusso standard",
+    flow_unknown: "Flusso non noto",
+    nozzle_summary: "Ugello {items}",
     not_found: "Nessuna stampante PrusaLink trovata",
     not_found_hint: "Aggiungi l'integrazione PrusaLink o scegli la stampante nell'editor della card.",
     ed_device: "Stampante",
@@ -233,7 +344,21 @@ const PPC_I18N = {
     ed_pause_entity: "Pulsante pausa",
     ed_resume_entity: "Pulsante riprendi",
     ed_continue_entity: "Pulsante continua",
-    ed_cancel_entity: "Pulsante annulla"
+    ed_cancel_entity: "Pulsante annulla",
+    ed_materials: "Materiali (slot MMU)",
+    ed_materials_hint: "Scegli a mano le entit\u00e0 di ogni slot, ad esempio i sensori degli slot dell'integrazione Prusa Connect (on-premise), da installare a parte. PrusaLink non li fornisce.",
+    ed_show_materials: "Mostra i materiali",
+    ed_feeder_entity: "Operazione del caricatore (facoltativa)",
+    ed_active_entity: "Slot attivo (facoltativo)",
+    ed_add_slot: "Aggiungi slot",
+    ed_move_up: "Sposta su",
+    ed_move_down: "Sposta gi\u00f9",
+    ed_remove: "Elimina",
+    ed_nozzle: "Ugello",
+    ed_nozzle_hint: "Scegli a mano le entit\u00e0, ad esempio i sensori dell'utensile dell'integrazione Prusa Connect (on-premise), da installare a parte. Il diametro scelto qui vale anche per il riquadro del diametro ugello nei dettagli.",
+    ed_show_nozzle: "Mostra l'ugello",
+    ed_nozzle_hardened_entity: "Ugello indurito (sensore binario)",
+    ed_nozzle_high_flow_entity: "Ugello high-flow (sensore binario)"
   }
 };
 
@@ -402,6 +527,287 @@ function ppcDeviceInfo(hass, device) {
 }
 
 /* ------------------------------------------------------------------ */
+/* Material slots (MMU)                                                */
+/* ------------------------------------------------------------------ */
+
+/* The slot entities are chosen by hand: PrusaLink does not provide them. */
+
+/* Raw state of an entity, or null when the entity does not exist. */
+function ppcRaw(hass, id) {
+  const s = id && hass && hass.states && hass.states[id];
+  return s ? String(s.state) : null;
+}
+
+function ppcBlank(v) {
+  return PPC_BLANK.indexOf(String(v).trim().toLowerCase()) >= 0;
+}
+
+/* The configured slots, as an array (anything else counts as no slots). */
+function ppcMatList(config) {
+  return config && Array.isArray(config.materials) ? config.materials : [];
+}
+
+/* State of one slot, by priority:
+   error > feeding > active > loaded > empty > unavailable. */
+function ppcSlotState(hass, slot, statusId, feederId) {
+  if (ppcRaw(hass, slot.active_entity) === "on") {
+    const printer = ppcRaw(hass, statusId);
+    if (printer === "error" || printer === "attention") return "error";
+    const feeder = feederId ? ppcRaw(hass, feederId) : null;
+    if (feeder !== null && feeder !== "unavailable" && !ppcBlank(feeder)) return "feeding";
+    return "active";
+  }
+  const mat = ppcRaw(hass, slot.material_entity);
+  if (mat === null || mat === "unavailable") return "unavailable";
+  return ppcBlank(mat) ? "empty" : "loaded";
+}
+
+/* The slots to show: items without material_entity are ignored; the default
+   name is the position in the list (1, 2, 3...). */
+function ppcSlots(hass, config, statusId) {
+  const out = [];
+  ppcMatList(config).forEach(function (m, i) {
+    if (!m || typeof m !== "object" || !m.material_entity) return;
+    const state = ppcSlotState(hass, m, statusId, config.feeder_entity);
+    const mat = ppcRaw(hass, m.material_entity);
+    const named = m.name !== undefined && m.name !== null && String(m.name).trim() !== "";
+    out.push({
+      name: named ? String(m.name) : String(i + 1),
+      material_entity: m.material_entity,
+      active_entity: m.active_entity || null,
+      state: state,
+      material: mat !== null && mat !== "unavailable" && !ppcBlank(mat) ? mat : null
+    });
+  });
+  return out;
+}
+
+function ppcLoadedCount(slots) {
+  return slots.filter(function (s) { return PPC_SLOT_LOADED.indexOf(s.state) >= 0; }).length;
+}
+
+/* The materials section is shown: then the PrusaLink material tile of the
+   details is left out. Depends on the configuration only. */
+function ppcMaterialsVisible(config) {
+  return !!config && config.show_materials !== false && ppcMatList(config).some(function (m) {
+    return !!m && typeof m === "object" && !!m.material_entity;
+  });
+}
+
+/* Signature of everything the materials section depends on. */
+function ppcMatSig(hass, config, statusId) {
+  const raw = function (id) { const v = ppcRaw(hass, id); return v === null ? "\u0000" : v; };
+  return ppcMatList(config).map(function (m) {
+    if (!m || typeof m !== "object") return "";
+    return [m.name, m.material_entity, raw(m.material_entity), m.active_entity, raw(m.active_entity)].join("~");
+  }).join("|") + "#" + raw(config.feeder_entity) + "#" + raw(statusId);
+}
+
+/* Editor helpers: each one returns a new array and never changes the one given. */
+function ppcSlotAdd(list) {
+  return list.concat([{}]);
+}
+
+function ppcSlotRemove(list, i) {
+  return list.filter(function (x, j) { return j !== i; });
+}
+
+function ppcSlotMove(list, i, dir) {
+  const out = list.slice();
+  const j = i + dir;
+  if (i < 0 || i >= list.length || j < 0 || j >= list.length) return out;
+  out[i] = list[j];
+  out[j] = list[i];
+  return out;
+}
+
+/* For sensor.<base>_slot_<n>_material, the matching
+   binary_sensor.<base>_slot_<n>_active if it exists. Only an aid of the editor. */
+function ppcSuggestActive(hass, materialId) {
+  const m = /^sensor\.(.+)_slot_(\d+)_material$/.exec(materialId || "");
+  if (!m) return null;
+  const id = "binary_sensor." + m[1] + "_slot_" + m[2] + "_active";
+  return hass && hass.states && hass.states[id] ? id : null;
+}
+
+/* Applies the values of a slot row of the editor; when the material changes
+   and no active entity is set, proposes the matching one. */
+function ppcSlotEdit(hass, list, i, value) {
+  const prev = list[i] || {};
+  const item = {};
+  PPC_SLOT_KEYS.concat(Object.keys(value || {})).forEach(function (k) {
+    const v = value ? value[k] : undefined;
+    if (v !== undefined && v !== null && String(v) !== "" && !(k in item)) item[k] = v;
+  });
+  if (item.material_entity && item.material_entity !== prev.material_entity && !item.active_entity) {
+    const active = ppcSuggestActive(hass, item.material_entity);
+    if (active) {
+      const ordered = { material_entity: item.material_entity, active_entity: active };
+      Object.keys(item).forEach(function (k) { if (!(k in ordered)) ordered[k] = item[k]; });
+      return list.slice(0, i).concat([ordered], list.slice(i + 1));
+    }
+  }
+  return list.slice(0, i).concat([item], list.slice(i + 1));
+}
+
+/* ------------------------------------------------------------------ */
+/* Nozzle section                                                      */
+/* ------------------------------------------------------------------ */
+
+/* on = true, off = false, anything else (unknown, unavailable, missing) = null. */
+function ppcFlag(hass, id) {
+  const v = ppcRaw(hass, id);
+  return v === "on" ? true : v === "off" ? false : null;
+}
+
+function ppcNozzleNumber(hass, id) {
+  const v = ppcRaw(hass, id);
+  if (v === null) return null;
+  const n = parseFloat(v);
+  return isFinite(n) ? n : null;
+}
+
+/* "0,4 mm": 1-2 decimals in the locale of Home Assistant, no trailing zeros. */
+function ppcDiameterText(locale, value, unit) {
+  if (value === null) return PPC_DASH;
+  let s;
+  try {
+    s = new Intl.NumberFormat(locale, { minimumFractionDigits: 1, maximumFractionDigits: 2 }).format(value);
+  } catch (e) {
+    s = String(Math.round(value * 100) / 100);
+  }
+  return s + " " + (unit || "mm");
+}
+
+/* Index of the dot of the scale nearest to the diameter (ties: the larger), -1 without a value. */
+function ppcNozzleDot(value) {
+  if (value === null || value === undefined || !isFinite(value)) return -1;
+  let best = 0;
+  let bestD = Infinity;
+  PPC_NOZ_SIZES.forEach(function (d, i) {
+    const dist = Math.abs(value - d[0]);
+    if (dist <= bestD + 1e-9) { best = i; bestD = dist; }
+  });
+  return best;
+}
+
+/* The section shows the diameter: the details tile of the diameter is then hidden. */
+function ppcNozzleShowsDiameter(config) {
+  return !!config && config.show_nozzle !== false && !!config.nozzle_diameter_entity;
+}
+
+/* View model of the nozzle section, or null when it is hidden. Only the
+   entities written in the configuration are read: there is no discovery. */
+function ppcNozzle(hass, config, lang, locale) {
+  if (!config || config.show_nozzle === false) return null;
+  const t = function (k, v) { return ppcT(lang, k, v); };
+  const low = function (s) { return String(s).toLocaleLowerCase(locale); };
+  const cols = [];
+  const parts = [];
+  const dId = config.nozzle_diameter_entity;
+  if (dId) {
+    const v = ppcNozzleNumber(hass, dId);
+    const unit = ppcUnit(hass, dId, "mm");
+    const dot = ppcNozzleDot(v);
+    const exact = v !== null && Math.abs(v - PPC_NOZ_SIZES[dot][0]) < 1e-6;
+    const text = ppcDiameterText(locale, v, unit);
+    cols.push({
+      key: "diameter", entity: dId, state: v === null ? "unknown" : "on", icon: "mdi:diameter-outline",
+      label: t("diameter"), value: text, detail: "", aria: text, dot: dot,
+      title: v === null || exact ? "" : ppcFormatNumber(locale, v, Math.max(1, ppcDecimals(v))) + " " + unit
+    });
+    parts.push(v === null ? t("diameter_unknown") : text);
+  }
+  [
+    ["tip", "nozzle_hardened_entity", "mdi:diamond-stone", "mdi:diamond-stone",
+      ["hardened", "abrasive_ok", "hardened"], ["standard", "no_abrasive", "tip_standard"], "tip_unknown"],
+    ["flow", "nozzle_high_flow_entity", "mdi:speedometer", "mdi:speedometer-slow",
+      ["high_flow", "high_rate", "high_flow"], ["standard", "normal_rate", "flow_standard"], "flow_unknown"]
+  ].forEach(function (d) {
+    const id = config[d[1]];
+    if (!id) return;
+    const f = ppcFlag(hass, id);
+    const txt = f === true ? d[4] : d[5];
+    const aria = t(f === null ? d[6] : txt[2]);
+    cols.push({
+      key: d[0], entity: id, state: f === true ? "on" : f === false ? "off" : "unknown",
+      icon: f === true ? d[2] : d[3], label: t(d[0]),
+      value: f === null ? PPC_DASH : t(txt[0]), detail: f === null ? "" : t(txt[1]), aria: aria, dot: -1, title: ""
+    });
+    parts.push(low(aria));
+  });
+  if (!cols.length) return null;
+  return { cols: cols, summary: t("nozzle_summary", { items: parts.join(", ") }) };
+}
+
+function ppcNozSig(hass, config, locale) {
+  if (!config || config.show_nozzle === false) return "";
+  return PPC_NOZ_KEYS.slice(1).map(function (k) {
+    const id = config[k];
+    if (!id) return "";
+    const s = hass && hass.states && hass.states[id];
+    return id + "=" + (s ? s.state + "~" + ((s.attributes && s.attributes.unit_of_measurement) || "") : "\u0000");
+  }).join("|") + "#" + locale;
+}
+
+/* Editor aid: for one of the three entities of a tool, the other two with the
+   same base name, when they exist. */
+function ppcNozzleTwins(hass, key, id) {
+  const d = PPC_NOZ_TWINS[key];
+  const out = {};
+  if (!d || !id) return out;
+  const m = new RegExp("^" + d[0] + "\\.(.+_tool_\\d+)_" + d[1] + "$").exec(id);
+  if (!m) return out;
+  Object.keys(PPC_NOZ_TWINS).forEach(function (k) {
+    if (k === key) return;
+    const o = PPC_NOZ_TWINS[k];
+    const cand = o[0] + "." + m[1] + "_" + o[1];
+    if (hass && hass.states && hass.states[cand]) out[k] = cand;
+  });
+  return out;
+}
+
+/* Values of the nozzle panel: clean, and with the twins of a newly chosen
+   entity proposed in the fields that are still empty. */
+function ppcNozzleEdit(hass, prev, value) {
+  const v = value || {};
+  const old = prev || {};
+  const out = { show_nozzle: v.show_nozzle !== false };
+  PPC_NOZ_KEYS.slice(1).forEach(function (k) { if (v[k]) out[k] = v[k]; });
+  Object.keys(PPC_NOZ_TWINS).forEach(function (k) {
+    if (!out[k] || out[k] === old[k]) return;
+    const tw = ppcNozzleTwins(hass, k, out[k]);
+    Object.keys(tw).forEach(function (o) { if (!out[o]) out[o] = tw[o]; });
+  });
+  const ordered = {};
+  PPC_NOZ_KEYS.forEach(function (k) { if (out[k] !== undefined) ordered[k] = out[k]; });
+  return ordered;
+}
+
+/* ------------------------------------------------------------------ */
+/* Job preview and sections                                            */
+/* ------------------------------------------------------------------ */
+
+/* CSS aspect ratio of the job preview from the size of the image, limited
+   between 4 / 5 and 21 / 9; null without a size (the placeholder stays). */
+function ppcPreviewRatio(w, h) {
+  w = Math.round(Number(w));
+  h = Math.round(Number(h));
+  if (!(w > 0) || !(h > 0)) return null;
+  if (w * PPC_PV_MIN[1] < h * PPC_PV_MIN[0]) return PPC_PV_MIN.join(" / ");
+  if (w * PPC_PV_MAX[1] > h * PPC_PV_MAX[0]) return PPC_PV_MAX.join(" / ");
+  const gcd = function (a, b) { return b ? gcd(b, a % b) : a; };
+  const g = gcd(w, h);
+  return (w / g) + " / " + (h / g);
+}
+
+/* Heading shared by every section: icon, title and an optional note on the right. */
+function ppcSecHead(icon, title, note) {
+  return '<div class="sec-h"><ha-icon icon="' + icon + '"></ha-icon><span class="sec-t">' + ppcEsc(title) + "</span>" +
+    (note ? '<span class="sec-x">' + ppcEsc(note) + "</span>" : "") + "</div>";
+}
+
+/* ------------------------------------------------------------------ */
 /* Temperature chart                                                   */
 /* ------------------------------------------------------------------ */
 
@@ -467,8 +873,7 @@ ha-card { overflow: hidden; padding: 0; height: 100%; }
 .mcam img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .mpv { aspect-ratio: 2 / 1; background: #101010; border-top: 1px solid rgba(255, 255, 255, .16); }
 .mpv.full { aspect-ratio: 16 / 10; border-top: none; }
-.mpv.full .pvtag { top: 46px; right: 12px; }
-.mpv img { width: 100%; height: 100%; object-fit: contain; display: block; box-sizing: border-box; padding: 6px 6px 22px; }
+.mpv img { width: 100%; height: 100%; object-fit: contain; display: block; }
 .pvtag { position: absolute; top: 8px; right: 8px; padding: 2px 9px; border-radius: 10px; font-size: 10px;
   font-weight: 600; letter-spacing: .3px; color: #fff; background: rgba(20, 20, 20, .62); pointer-events: none; }
 .nocam { display: flex; width: 100%; height: 110px; flex-direction: column; align-items: center; justify-content: center;
@@ -478,9 +883,6 @@ ha-card { overflow: hidden; padding: 0; height: 100%; }
   padding: 4px 12px 4px 8px; border-radius: 16px; font-size: 12px; font-weight: 600; letter-spacing: .3px; color: #fff;
   background: rgba(20, 20, 20, .62); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); pointer-events: none; }
 .pill .dot { width: 8px; height: 8px; border-radius: 50%; }
-.pct { position: absolute; top: 12px; right: 12px; padding: 4px 10px; border-radius: 16px; font-size: 13px;
-  font-weight: 700; color: #fff; background: rgba(20, 20, 20, .62); backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px); pointer-events: none; }
 .scrim { position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: flex-end; gap: 12px;
   padding: 26px 14px 10px; background: linear-gradient(transparent, rgba(0, 0, 0, .72)); color: #fff; pointer-events: none; }
 .scrim .file { font-size: 13px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
@@ -497,7 +899,18 @@ ha-card { overflow: hidden; padding: 0; height: 100%; }
 .head .s { font-size: 13px; color: var(--secondary-text-color); line-height: 1.3; overflow: hidden;
   text-overflow: ellipsis; white-space: nowrap; }
 .head .big { font-size: 24px; font-weight: 700; color: var(--ppc-accent, var(--primary-text-color)); }
-.charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; padding: 10px 12px 0; }
+/* Sections: same box and heading; a divider only between two visible sections. */
+.sec { container-type: inline-size; padding: 10px 12px 12px; }
+.sec:not(.hide) ~ .sec:not(.hide) { padding-top: 0; }
+.sec:not(.hide) ~ .sec:not(.hide)::before { content: ""; display: block; height: 1px; margin-bottom: 10px;
+  background: var(--divider-color); }
+.sec-h { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; min-width: 0; }
+.sec-h ha-icon { --mdc-icon-size: 20px; display: block; width: 20px; height: 20px; line-height: 0; flex: none;
+  color: var(--secondary-text-color); }
+.sec-t { flex: 1; min-width: 0; font-size: 14px; font-weight: 500; color: var(--primary-text-color); overflow: hidden;
+  text-overflow: ellipsis; white-space: nowrap; }
+.sec-x { font-size: 12px; color: var(--secondary-text-color); white-space: nowrap; }
+.charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
 .ch, .cell { border-radius: 12px; min-width: 0;
   background: var(--ha-card-background-secondary, rgba(var(--rgb-primary-text-color, 0, 0, 0), .045)); }
 .ch { padding: 8px 10px 6px; }
@@ -509,7 +922,7 @@ ha-card { overflow: hidden; padding: 0; height: 100%; }
 .ch .leg { display: flex; gap: 10px; font-size: 10px; color: var(--secondary-text-color); margin-top: 3px; }
 .leg i { display: inline-block; width: 10px; height: 0; border-top: 2px solid; margin-right: 3px; vertical-align: middle; }
 .leg i.d { border-top-style: dashed; }
-.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 8px; padding: 10px 12px 12px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 8px; }
 .cell { display: flex; align-items: center; gap: 7px; padding: 8px; }
 .cell .ic { width: 30px; height: 30px; border-radius: 50%; flex: none; display: flex; align-items: center; justify-content: center; }
 /* ha-icon is inline: without display:block and line-height:0 the baseline gap
@@ -521,7 +934,58 @@ ha-card { overflow: hidden; padding: 0; height: 100%; }
 .cell .k { font-size: 11px; color: var(--secondary-text-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @keyframes ppcspin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
 .cell .ic.spin ha-icon { animation: ppcspin 1s linear infinite; transform-origin: 50% 50%; will-change: transform; }
-@media (prefers-reduced-motion: reduce) { .cell .ic.spin ha-icon { animation: none; } }
+.mgrid { display: grid; grid-template-columns: repeat(var(--cols, 5), minmax(0, 1fr)); gap: 8px; }
+@container (max-width: 359px) { .mgrid { grid-template-columns: repeat(var(--cols-s, 3), minmax(0, 1fr)); } }
+.slot { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 4px; border-radius: 10px;
+  min-width: 0; box-sizing: border-box; border: 1px solid var(--divider-color);
+  background: color-mix(in srgb, var(--primary-text-color) 4%, transparent); }
+.slot .sl { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--secondary-text-color);
+  max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.slot .ring { width: 44px; height: 44px; border-radius: 50%; flex: none; display: flex; align-items: center;
+  justify-content: center; color: var(--c); background: color-mix(in srgb, var(--c) 16%, transparent); }
+.slot .ring ha-icon { --mdc-icon-size: 30px; display: block; width: 30px; height: 30px; line-height: 0; }
+.slot .mn { font-size: 14px; font-weight: 500; color: var(--primary-text-color); max-width: 100%; overflow: hidden;
+  text-overflow: ellipsis; white-space: nowrap; }
+.slot .mn.none { color: var(--secondary-text-color); }
+.slot .st { font-size: 11px; line-height: 1.25; color: var(--c); max-width: 100%; text-align: center; overflow-wrap: anywhere; }
+.slot.s-active, .slot.s-feeding, .slot.s-error { background: color-mix(in srgb, var(--c) 12%, transparent);
+  border-color: color-mix(in srgb, var(--c) 60%, transparent); }
+.slot.s-empty { background: transparent; border-style: dashed; }
+.slot.s-empty .ring { background: transparent; }
+.slot.s-unavailable { opacity: .4; }
+@keyframes ppcpulse {
+  0% { box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 30%, transparent), 0 0 0 0 color-mix(in srgb, var(--c) 45%, transparent); }
+  70%, 100% { box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 30%, transparent), 0 0 0 10px color-mix(in srgb, var(--c) 0%, transparent); }
+}
+.slot.s-active .ring { box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 30%, transparent); animation: ppcpulse 2s ease-out infinite; }
+@media (prefers-reduced-motion: reduce) { .cell .ic.spin ha-icon, .slot.s-active .ring { animation: none; } }
+.ntile { display: grid; grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr)); border: 1px solid var(--divider-color);
+  border-radius: 10px; overflow: hidden;
+  background: var(--ha-card-background-secondary, rgba(var(--rgb-primary-text-color, 0, 0, 0), .045)); }
+/* Compact like the detail tiles: icon and label on one line, then value and detail. */
+.ncol { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "i l" "v v" "d d";
+  column-gap: 6px; align-items: center; padding: 8px 10px; min-width: 0; }
+.ncol + .ncol { border-left: 1px solid var(--divider-color); }
+.ncol .ni { grid-area: i; --mdc-icon-size: 18px; display: block; width: 18px; height: 18px; line-height: 0; margin: -1px 0;
+  color: var(--c); }
+.ncol .nl { grid-area: l; }
+.ncol .nv { grid-area: v; margin-top: 1px; }
+.ncol .nd, .ncol .nscale { grid-area: d; }
+.ncol .nl, .ncol .nd { font-size: 11px; line-height: 1.2; color: var(--secondary-text-color); overflow: hidden;
+  text-overflow: ellipsis; white-space: nowrap; }
+.ncol .nd { min-height: 11px; line-height: 1; }
+.ncol .nv { font-size: 14px; font-weight: 600; line-height: 1.25; color: var(--primary-text-color); overflow: hidden;
+  text-overflow: ellipsis; white-space: nowrap; }
+.ncol.n-off .nv, .ncol.n-unknown .nv { color: var(--secondary-text-color); }
+.ncol.n-unknown .ni, .ncol.n-unknown .nv, .ncol.n-unknown .nd { opacity: .5; }
+.nscale { display: flex; align-items: flex-end; gap: 4px; height: 10px; margin-top: 1px; }
+.nscale i { display: block; flex: none; border-radius: 50%; background: var(--divider-color); }
+.nscale i.on { background: var(--info-color, #03a9f4); }
+@container (max-width: 339px) {
+  .ntile { grid-template-columns: minmax(0, 1fr); }
+  .ncol + .ncol { border-left: none; border-top: 1px solid var(--divider-color); }
+  .ncol .nd-none { display: none; }
+}
 .acts { display: flex; gap: 8px; padding: 0 12px 14px; }
 .acts button { flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 9px 8px;
   border: none; border-radius: 12px; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; transition: filter .15s;
@@ -563,7 +1027,11 @@ class PrusaLinkPrinterCard extends HTMLElement {
     if (this._hass) this.hass = this._hass;
   }
 
-  getCardSize() { return 7; }
+  getCardSize() {
+    const c = this._config;
+    if (!c) return 7;
+    return 7 + (c.show_materials && ppcMatList(c).length ? 2 : 0) + (ppcNozzle(null, c, "en", "en") ? 2 : 0);
+  }
 
   getGridOptions() { return { columns: 12, min_columns: 6, rows: "auto" }; }
 
@@ -656,7 +1124,6 @@ class PrusaLinkPrinterCard extends HTMLElement {
     </div>
     <div class="nocam hide" id="nocam"><ha-icon icon="mdi:camera-off-outline"></ha-icon><span>${t("no_image")}</span></div>
     <div class="pill" id="pill"><span class="dot" id="dot"></span><span id="pilltx"></span></div>
-    <div class="pct hide" id="pct"></div>
     <div class="scrim hide" id="scrim"><span class="file" id="file"></span></div>
   </div>
   <div class="bar"><div id="barfill"></div></div>
@@ -665,11 +1132,19 @@ class PrusaLinkPrinterCard extends HTMLElement {
     <div class="tt"><div class="t" id="name"></div><div class="s" id="sub"></div></div>
     <div class="big hide" id="big"></div>
   </div>
-  <div class="charts${c.show_charts ? "" : " hide"}">
-    ${chart("chn", "nozzle", "var(--red-color, #f44336)")}
-    ${chart("chb", "bed", "var(--orange-color, #ff9800)")}
+  <div class="sec mats hide" id="mats"></div>
+  <div class="sec temps${c.show_charts ? "" : " hide"}" id="temps">
+    ${ppcSecHead("mdi:thermometer", this._t("temperatures"))}
+    <div class="charts">
+      ${chart("chn", "nozzle", "var(--red-color, #f44336)")}
+      ${chart("chb", "bed", "var(--orange-color, #ff9800)")}
+    </div>
   </div>
-  <div class="grid${c.show_details ? "" : " hide"}" id="grid"></div>
+  <div class="sec noz hide" id="noz"></div>
+  <div class="sec dets${c.show_details ? "" : " hide"}" id="dets">
+    ${ppcSecHead("mdi:information-outline", this._t("details"))}
+    <div class="grid" id="grid"></div>
+  </div>
   <div class="acts hide" id="acts"></div>
 </ha-card>`;
     const root = this.shadowRoot;
@@ -684,13 +1159,20 @@ class PrusaLinkPrinterCard extends HTMLElement {
     const pv = root.getElementById("pv");
     cam.onerror = () => { this._camErr = true; this._showMedia(); };
     cam.onload = () => { this._camErr = false; this._showMedia(); };
-    pv.onerror = () => { this._pvErr = true; this._showMedia(); };
-    pv.onload = () => { this._pvErr = false; this._showMedia(); };
+    pv.onerror = () => { this._pvErr = true; this._setPvRatio(null); this._showMedia(); };
+    pv.onload = () => {
+      this._pvErr = false;
+      this._setPvRatio(ppcPreviewRatio(pv.naturalWidth, pv.naturalHeight));
+      this._showMedia();
+    };
     this._built = true;
     this._builtLang = this._lang;
     this._gridSig = "";
+    this._matSig = "";
+    this._nozSig = "";
     this._actSig = "";
     this._pvSrc = "";
+    this._pvRatio = null;
     this._drawCharts();
   }
 
@@ -769,6 +1251,14 @@ class PrusaLinkPrinterCard extends HTMLElement {
     this._showMedia();
   }
 
+  /* The preview takes the proportions of its image; set only when they change,
+     because the same URL is loaded again at every state update. */
+  _setPvRatio(ratio) {
+    if (ratio === this._pvRatio) return;
+    this._pvRatio = ratio;
+    this.shadowRoot.getElementById("mpv").style.aspectRatio = ratio || "";
+  }
+
   _showMedia() {
     if (!this._built) return;
     const root = this.shadowRoot;
@@ -813,7 +1303,7 @@ class PrusaLinkPrinterCard extends HTMLElement {
       add("finish", "mdi:flag-checkered", "var(--green-color, #4caf50)", ppcEsc(eta.end), this._t("finish"), e.finish);
     }
     const material = ppcStr(hass, e.material);
-    if (material && material !== "---") {
+    if (material && material !== "---" && !ppcMaterialsVisible(this._config)) {
       add("material", "mdi:cube-outline", "var(--purple-color, #9c27b0)", ppcEsc(material), this._t("material"), e.material);
     }
     const speed = ppcNum(hass, e.speed);
@@ -829,7 +1319,7 @@ class PrusaLinkPrinterCard extends HTMLElement {
         this._t(f[0]), e[f[0]], on ? ppcSpin(rpm) : "");
     });
     const dia = ppcNum(hass, e.nozzle_diameter);
-    if (dia !== null) {
+    if (dia !== null && !ppcNozzleShowsDiameter(this._config)) {
       add("nozzle_diameter", "mdi:diameter-variant", "var(--blue-grey-color, #607d8b)",
         ppcFormatNumber(loc, dia, Math.max(1, ppcDecimals(dia))) + " <small>" + ppcEsc(ppcUnit(hass, e.nozzle_diameter, "mm")) + "</small>",
         this._t("nozzle_diameter"), e.nozzle_diameter);
@@ -841,6 +1331,62 @@ class PrusaLinkPrinterCard extends HTMLElement {
         this._t("energy"), e.energy);
     }
     return cells;
+  }
+
+  /* Material slots: rebuilt only when one of their entities changes. */
+  _updateMaterials() {
+    const hass = this._hass;
+    const c = this._config;
+    const mats = this.shadowRoot.getElementById("mats");
+    const visible = ppcMaterialsVisible(c);
+    const sig = visible ? ppcMatSig(hass, c, this._e.status) : "";
+    if (sig === this._matSig) return;
+    this._matSig = sig;
+    const slots = visible ? ppcSlots(hass, c, this._e.status) : [];
+    mats.classList.toggle("hide", !slots.length);
+    if (!slots.length) { mats.innerHTML = ""; return; }
+    const t = (k, v) => ppcEsc(this._t(k, v));
+    const total = slots.length;
+    mats.innerHTML = ppcSecHead("mdi:movie-roll", this._t("materials"), this._t("loaded_count", { n: ppcLoadedCount(slots), t: total })) +
+      `<div class="mgrid" style="--cols:${Math.min(total, 5)};--cols-s:${Math.min(total, 3)}">` +
+      slots.map((s) => {
+        const look = PPC_SLOT_STATES[s.state];
+        const title = this._t("slot", { name: s.name });
+        const label = this._t(look[1]);
+        const mat = s.material === null ? `<div class="mn none">${PPC_DASH}</div>` :
+          `<div class="mn" title="${ppcEsc(s.material)}">${ppcEsc(s.material)}</div>`;
+        return `<div class="slot s-${s.state}" style="--c:${look[0]}" data-state="${s.state}"` +
+          ` data-more="${ppcEsc(s.material_entity)}" tabindex="0" role="button">` +
+          `<div class="sl">${ppcEsc(title)}</div>` +
+          `<div class="ring"><ha-icon icon="mdi:movie-roll" role="img" aria-label="${ppcEsc(title + ": " + label)}"></ha-icon></div>` +
+          `${mat}<div class="st">${ppcEsc(label)}</div></div>`;
+      }).join("") + "</div>";
+  }
+
+  /* Nozzle: one tile, rebuilt only when one of its entities or the locale changes. */
+  _updateNozzle() {
+    const noz = this.shadowRoot.getElementById("noz");
+    const locale = ppcLocale(this._hass);
+    const sig = ppcNozSig(this._hass, this._config, locale);
+    if (sig === this._nozSig) return;
+    this._nozSig = sig;
+    const m = sig ? ppcNozzle(this._hass, this._config, this._lang, locale) : null;
+    noz.classList.toggle("hide", !m);
+    if (!m) { noz.innerHTML = ""; return; }
+    const color = { on: "var(--info-color, #03a9f4)", off: "var(--disabled-color, #6f6f6f)", unknown: "var(--disabled-color, #6f6f6f)" };
+    const cols = m.cols.map((x) => {
+      const c = x.key === "diameter" ? color.on : color[x.state];
+      const bottom = x.key === "diameter" ?
+        `<div class="nscale" aria-hidden="true"${x.title ? ` title="${ppcEsc(x.title)}"` : ""}>` +
+        PPC_NOZ_SIZES.map((d, i) => `<i${i === x.dot ? ' class="on"' : ""} style="width:${d[1]}px;height:${d[1]}px"></i>`).join("") +
+        "</div>" :
+        (x.detail ? `<div class="nd">${ppcEsc(x.detail)}</div>` : '<div class="nd nd-none">&nbsp;</div>');
+      return `<div class="ncol n-${x.state}" data-col="${x.key}" style="--c:${c}" data-more="${ppcEsc(x.entity)}" tabindex="0" role="button">` +
+        `<ha-icon class="ni" icon="${x.icon}" role="img" aria-label="${ppcEsc(x.aria)}"></ha-icon>` +
+        `<div class="nl">${ppcEsc(x.label)}</div><div class="nv">${ppcEsc(x.value)}</div>${bottom}</div>`;
+    }).join("");
+    noz.innerHTML = ppcSecHead("mdi:printer-3d-nozzle", this._t("nozzle")) +
+      `<div class="ntile" role="group" aria-label="${ppcEsc(m.summary)}" style="--n:${m.cols.length}">${cols}</div>`;
   }
 
   _update() {
@@ -863,13 +1409,10 @@ class PrusaLinkPrinterCard extends HTMLElement {
 
     const progress = ppcNum(hass, e.progress);
     const file = ppcStr(hass, e.file);
-    const pct = root.getElementById("pct");
     const big = root.getElementById("big");
     root.getElementById("barfill").style.width = (progress !== null ? Math.max(0, Math.min(100, progress)) : 0) + "%";
     const showPct = progress !== null && (printing || paused || attention);
-    pct.textContent = showPct ? Math.round(progress) + "%" : "";
-    big.textContent = pct.textContent;
-    pct.classList.toggle("hide", !showPct);
+    big.textContent = showPct ? Math.round(progress) + "%" : "";
     big.classList.toggle("hide", !showPct);
     root.getElementById("file").textContent = file || "";
     root.getElementById("scrim").classList.toggle("hide", !file);
@@ -898,7 +1441,7 @@ class PrusaLinkPrinterCard extends HTMLElement {
     /* rebuilt only when the content changes */
     const cells = c.show_details ? this._cells() : [];
     const grid = root.getElementById("grid");
-    const gsig = cells.map((x) => [x.key, x.color, x.value, x.spin].join("~")).join("|");
+    const gsig = (ppcMaterialsVisible(c) ? "m#" : "#") + cells.map((x) => [x.key, x.color, x.value, x.spin].join("~")).join("|");
     if (gsig !== this._gridSig) {
       this._gridSig = gsig;
       grid.innerHTML = cells.map((x) =>
@@ -908,7 +1451,9 @@ class PrusaLinkPrinterCard extends HTMLElement {
           <div class="tx"><div class="v">${x.value}</div><div class="k">${ppcEsc(x.label)}</div></div>
         </div>`).join("");
     }
-    grid.classList.toggle("hide", !c.show_details || !cells.length);
+    root.getElementById("dets").classList.toggle("hide", !c.show_details || !cells.length);
+    this._updateMaterials();
+    this._updateNozzle();
 
     const acts = root.getElementById("acts");
     const list = [];
@@ -982,12 +1527,59 @@ function ppcEditorSchema() {
     },
     {
       type: "expandable", name: "", title: "entities", icon: "mdi:format-list-bulleted",
-      schema: Object.keys(PPC_ENTITIES).map(entity)
+      /* the nozzle diameter is chosen in the nozzle panel */
+      schema: Object.keys(PPC_ENTITIES).filter((k) => k !== "nozzle_diameter").map(entity)
     }
   ];
 }
 
+/* Materials section of the editor: shown below the main form. */
+function ppcMaterialsSchema() {
+  return [
+    { name: "show_materials", selector: { boolean: {} } },
+    { name: "feeder_entity", selector: { entity: { filter: { domain: "sensor" } } } }
+  ];
+}
+
+/* One slot row of the materials list. */
+function ppcSlotSchema() {
+  return [
+    { name: "material_entity", required: true, selector: { entity: { filter: { domain: "sensor" } } } },
+    { name: "active_entity", selector: { entity: { filter: { domain: "binary_sensor" } } } },
+    { name: "name", selector: { text: {} } }
+  ];
+}
+
+/* Nozzle panel of the editor. */
+function ppcNozzleSchema() {
+  return [
+    { name: "show_nozzle", selector: { boolean: {} } },
+    { name: "nozzle_diameter_entity", selector: { entity: { filter: { domain: "sensor" } } } },
+    { name: "nozzle_hardened_entity", selector: { entity: { filter: { domain: "binary_sensor" } } } },
+    { name: "nozzle_high_flow_entity", selector: { entity: { filter: { domain: "binary_sensor" } } } }
+  ];
+}
+
+/* Light-DOM styles of the editor; every class starts with "ppc-". */
+const PPC_EDITOR_CSS = `
+.ppc-mat { display: block; margin-top: 24px; }
+.ppc-mat + .ppc-mat { margin-top: 12px; }
+.ppc-mat-body { display: flex; flex-direction: column; gap: 16px; padding: 12px 0 4px; }
+.ppc-mat-hint { margin: 0; font-size: 13px; color: var(--secondary-text-color); }
+.ppc-slots { display: flex; flex-direction: column; gap: 12px; }
+.ppc-slots.ppc-none { display: none; }
+.ppc-slot { border: 1px solid var(--divider-color); border-radius: 12px; padding: 4px 12px 12px; }
+.ppc-slot-hd { display: flex; align-items: center; gap: 2px; min-height: 48px; }
+.ppc-slot-hd .ppc-slot-t { flex: 1; font-weight: 500; color: var(--primary-text-color); }
+.ppc-add { align-self: flex-start; }
+`;
+
 class PrusaLinkPrinterCardEditor extends HTMLElement {
+  constructor() {
+    super();
+    this._rows = [];
+  }
+
   setConfig(config) {
     this._config = Object.assign({}, config || {});
     this._render();
@@ -995,9 +1587,64 @@ class PrusaLinkPrinterCardEditor extends HTMLElement {
 
   set hass(hass) {
     this._hass = hass;
-    if (this._form) this._form.hass = hass;
+    this._forms().forEach((f) => { f.hass = hass; });
     const lang = ppcLang(hass);
-    if (this._form && lang !== this._lang) { this._lang = lang; this._form.schema = ppcEditorSchema(); }
+    if (this._form && lang !== this._lang) {
+      this._lang = lang;
+      this._form.schema = ppcEditorSchema();
+      this._renderSide(true);
+    }
+  }
+
+  _t(key, vars) { return ppcT(ppcLang(this._hass), key, vars); }
+
+  _forms() {
+    return [this._form, this._mform, this._nform].concat(this._rows.map((r) => r.form)).filter(Boolean);
+  }
+
+  _emit(cfg) {
+    this._config = cfg;
+    this.dispatchEvent(new CustomEvent("config-changed", { bubbles: true, composed: true, detail: { config: cfg } }));
+    this._renderSide();
+  }
+
+  _renderSide(force) {
+    this._renderMaterials(force);
+    this._renderNozzle(force);
+  }
+
+  /* A new configuration where the options in keys take the given values
+     (empty ones are left out) and every other option is unchanged. */
+  _sideConfig(keys, values) {
+    const cfg = {};
+    Object.keys(this._config).forEach((k) => { if (keys.indexOf(k) < 0) cfg[k] = this._config[k]; });
+    keys.forEach((k) => {
+      const v = values[k];
+      if (v !== undefined && v !== null && v !== "") cfg[k] = v;
+    });
+    return cfg;
+  }
+
+  /* A new configuration with the given materials options and every other
+     option unchanged; the received configuration is never modified. */
+  _matConfig(show, feeder, list) {
+    return this._sideConfig(PPC_MAT_KEYS, { show_materials: show, feeder_entity: feeder, materials: list.length ? list : undefined });
+  }
+
+  _setSlots(list) {
+    this._emit(this._matConfig(this._config.show_materials, this._config.feeder_entity, list));
+  }
+
+  _makeForm(schema, onValue) {
+    const f = document.createElement("ha-form");
+    f.computeLabel = (s) => this._t("ed_" + s.name);
+    f.schema = schema;
+    f.addEventListener("value-changed", (ev) => {
+      ev.stopPropagation();
+      onValue((ev.detail && ev.detail.value) || {});
+    });
+    if (this._hass) f.hass = this._hass;
+    return f;
   }
 
   async _render() {
@@ -1014,15 +1661,144 @@ class PrusaLinkPrinterCardEditor extends HTMLElement {
       this._form.addEventListener("value-changed", (ev) => {
         const cfg = Object.assign({}, ev.detail.value);
         Object.keys(cfg).forEach((k) => { if (cfg[k] === "" || cfg[k] === undefined) delete cfg[k]; });
-        this._config = cfg;
-        this.dispatchEvent(new CustomEvent("config-changed", { bubbles: true, composed: true, detail: { config: cfg } }));
+        /* the materials and nozzle options belong to their own panels */
+        PPC_MAT_KEYS.concat(PPC_NOZ_KEYS).forEach((k) => { delete cfg[k]; if (this._config[k] !== undefined) cfg[k] = this._config[k]; });
+        this._emit(cfg);
       });
       this.appendChild(this._form);
+      const style = document.createElement("style");
+      style.textContent = PPC_EDITOR_CSS;
+      this.appendChild(style);
+      this._buildMaterials();
+      this._buildNozzle();
     }
     this._lang = ppcLang(this._hass);
     this._form.schema = ppcEditorSchema();
-    this._form.data = Object.assign({}, PPC_DEFAULTS, this._config);
+    const data = Object.assign({}, PPC_DEFAULTS, this._config);
+    PPC_MAT_KEYS.concat(PPC_NOZ_KEYS).forEach((k) => { delete data[k]; });
+    this._form.data = data;
     if (this._hass) this._form.hass = this._hass;
+    this._renderSide();
+  }
+
+  /* An expansion panel like the ones of ha-form, with a hint at the top. */
+  _buildPanel(name, iconName) {
+    const panel = document.createElement("ha-expansion-panel");
+    panel.className = "ppc-mat";
+    panel.dataset.panel = name;
+    panel.setAttribute("outlined", "");
+    const icon = document.createElement("ha-icon");
+    icon.setAttribute("slot", "leading-icon");
+    icon.setAttribute("icon", iconName);
+    const body = document.createElement("div");
+    body.className = "ppc-mat-body";
+    const hint = document.createElement("p");
+    hint.className = "ppc-mat-hint";
+    body.appendChild(hint);
+    panel.append(icon, body);
+    this.appendChild(panel);
+    return { panel: panel, body: body, hint: hint };
+  }
+
+  _buildNozzle() {
+    const p = this._buildPanel("nozzle", "mdi:printer-3d-nozzle");
+    this._nform = this._makeForm(ppcNozzleSchema(), (v) => {
+      this._emit(this._sideConfig(PPC_NOZ_KEYS, ppcNozzleEdit(this._hass, this._config, v)));
+    });
+    p.body.appendChild(this._nform);
+    this._noz = p;
+  }
+
+  _renderNozzle(force) {
+    if (!this._noz) return;
+    this._noz.panel.header = this._t("ed_nozzle");
+    this._noz.panel.setAttribute("header", this._noz.panel.header);
+    this._noz.hint.textContent = this._t("ed_nozzle_hint");
+    if (force) this._nform.schema = ppcNozzleSchema();
+    const data = { show_nozzle: this._config.show_nozzle !== false };
+    PPC_NOZ_KEYS.slice(1).forEach((k) => { if (this._config[k]) data[k] = this._config[k]; });
+    this._nform.data = data;
+  }
+
+  _buildMaterials() {
+    const p = this._buildPanel("materials", "mdi:movie-roll");
+    const panel = p.panel;
+    const hint = p.hint;
+    const body = p.body;
+    this._mform = this._makeForm(ppcMaterialsSchema(), (v) => {
+      this._emit(this._matConfig(v.show_materials !== false, v.feeder_entity, ppcMatList(this._config)));
+    });
+    const list = document.createElement("div");
+    list.className = "ppc-slots";
+    const add = document.createElement("ha-button");
+    add.className = "ppc-add";
+    add.addEventListener("click", () => this._setSlots(ppcSlotAdd(ppcMatList(this._config))));
+    body.append(this._mform, list, add);
+    this._mat = { panel: panel, hint: hint, list: list, add: add };
+  }
+
+  /* Rows are rebuilt only when their number changes (or the language), so a
+     field being edited keeps the focus while the configuration round-trips. */
+  _renderMaterials(force) {
+    if (!this._mat) return;
+    const m = this._mat;
+    m.panel.header = this._t("ed_materials");
+    m.panel.setAttribute("header", m.panel.header);
+    m.hint.textContent = this._t("ed_materials_hint");
+    m.add.textContent = this._t("ed_add_slot");
+    if (force) this._mform.schema = ppcMaterialsSchema();
+    const mdata = { show_materials: this._config.show_materials !== false };
+    if (this._config.feeder_entity) mdata.feeder_entity = this._config.feeder_entity;
+    this._mform.data = mdata;
+    const items = ppcMatList(this._config);
+    if (force || items.length !== this._rows.length) {
+      m.list.innerHTML = "";
+      this._rows = items.map((x, i) => this._buildRow(i));
+      this._rows.forEach((r) => m.list.appendChild(r.el));
+    }
+    m.list.classList.toggle("ppc-none", !items.length);
+    this._rows.forEach((r, i) => {
+      const item = items[i] && typeof items[i] === "object" ? items[i] : {};
+      const named = item.name !== undefined && item.name !== null && String(item.name) !== "";
+      r.title.textContent = this._t("slot", { name: named ? item.name : i + 1 });
+      r.up.disabled = i === 0;
+      r.down.disabled = i === items.length - 1;
+      r.form.data = Object.assign({}, item);
+    });
+  }
+
+  _buildRow(i) {
+    const el = document.createElement("div");
+    el.className = "ppc-slot";
+    const hd = document.createElement("div");
+    hd.className = "ppc-slot-hd";
+    const title = document.createElement("span");
+    title.className = "ppc-slot-t";
+    hd.appendChild(title);
+    const button = (op, icon, label, run) => {
+      const b = document.createElement("ha-icon-button");
+      b.dataset.op = op;
+      b.label = this._t(label);
+      b.setAttribute("label", b.label);
+      b.setAttribute("title", b.label);
+      const ic = document.createElement("ha-icon");
+      ic.setAttribute("icon", icon);
+      b.appendChild(ic);
+      b.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        if (!b.disabled) this._setSlots(run(ppcMatList(this._config)));
+      });
+      hd.appendChild(b);
+      return b;
+    };
+    const up = button("up", "mdi:arrow-up", "ed_move_up", (l) => ppcSlotMove(l, i, -1));
+    const down = button("down", "mdi:arrow-down", "ed_move_down", (l) => ppcSlotMove(l, i, 1));
+    button("remove", "mdi:delete", "ed_remove", (l) => ppcSlotRemove(l, i));
+    const form = this._makeForm(ppcSlotSchema(), (v) => {
+      this._setSlots(ppcSlotEdit(this._hass, ppcMatList(this._config), i, v));
+    });
+    el.append(hd, form);
+    return { el: el, form: form, title: title, up: up, down: down };
   }
 }
 
@@ -1038,12 +1814,12 @@ if (customElements.get(PPC_TAG)) {
   window.customCards = window.customCards || [];
   window.customCards.push({
     type: PPC_TAG,
-    name: "PrusaLink Printer Card",
-    description: "3D printer status, camera, progress, temperatures and job controls for PrusaLink printers.",
+    name: PPC_CARD_NAME,
+    description: PPC_CARD_DESCRIPTION,
     preview: true,
     documentationURL: PPC_REPO_URL
   });
   console.info("%c PRUSALINK-PRINTER-CARD %c v" + PPC_VERSION + " ",
-    "background:#fa6831;color:#fff;border-radius:4px 0 0 4px;padding:2px 6px",
+    "background:" + PPC_BANNER_COLOR + ";color:#fff;border-radius:4px 0 0 4px;padding:2px 6px",
     "background:#444;color:#fff;border-radius:0 4px 4px 0;padding:2px 6px");
 }

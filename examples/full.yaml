@@ -3,7 +3,7 @@
 type: custom:prusalink-printer-card
 device: 0123456789abcdef0123456789abcdef   # pick it in the visual editor
 name: Workshop printer                     # default: device name
-subtitle: MK4S                             # default: device model; "" hides it
+subtitle: FDM printer                      # default: device model; "" hides it
 camera_entity: camera.printer_live         # optional live camera (not part of PrusaLink)
 energy_entity: sensor.printer_energy_today # optional energy sensor
 hours_to_show: 3
@@ -11,8 +11,27 @@ show_media: true
 show_charts: true
 show_details: true
 show_actions: true
+# Nozzle: the entities are chosen by hand (for example the tool sensors of the
+# separate Prusa Connect (on-premise) custom integration). nozzle_diameter_entity also replaces the PrusaLink
+# sensor in the details, where the tile is hidden while this section shows it.
+show_nozzle: true                          # shown only with at least one entity
+nozzle_diameter_entity: sensor.printer_tool_1_nozzle_diameter
+nozzle_hardened_entity: binary_sensor.printer_tool_1_hardened_nozzle
+nozzle_high_flow_entity: binary_sensor.printer_tool_1_high_flow_nozzle
+# Materials / MMU slots: not part of PrusaLink, the entities are chosen by hand
+# (for example the slot sensors of the separate Prusa Connect (on-premise) custom integration).
+show_materials: true                       # shown only with at least one slot
+feeder_entity: sensor.printer_feeder_operation   # optional
+materials:
+  - material_entity: sensor.printer_slot_1_material   # required
+    active_entity: binary_sensor.printer_slot_1_active # optional
+    name: "1"                                          # optional, default: position in the list
+  - material_entity: sensor.printer_slot_2_material
+    active_entity: binary_sensor.printer_slot_2_active
+  - material_entity: sensor.printer_slot_3_material
+    active_entity: binary_sensor.printer_slot_3_active
 # Overrides of single PrusaLink entities (normally not needed):
 # status_entity, progress_entity, file_entity, material_entity, speed_entity,
 # start_entity, finish_entity, nozzle_entity, nozzle_target_entity, bed_entity,
-# bed_target_entity, fan_print_entity, fan_hotend_entity, nozzle_diameter_entity,
+# bed_target_entity, fan_print_entity, fan_hotend_entity,
 # preview_entity, pause_entity, resume_entity, continue_entity, cancel_entity
