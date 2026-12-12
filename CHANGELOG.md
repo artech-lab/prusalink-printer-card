@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- German translation of the card and of the visual editor, contributed by @xshrekx in #1.
+
 ## [1.1.0] - 2026-12-12
 
 ### Added

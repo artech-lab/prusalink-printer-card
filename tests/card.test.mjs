@@ -118,13 +118,15 @@ test("language follows Home Assistant, then the browser, then English", () => {
   assert.equal(api.ppcLang({ locale: { language: "it" } }), "it");
   assert.equal(api.ppcLang({ locale: { language: "it-IT" } }), "it");
   assert.equal(api.ppcLang({ language: "it_CH" }), "it");
-  assert.equal(api.ppcLang({ locale: { language: "de" } }), "en");
+  assert.equal(api.ppcLang({ locale: { language: "de-AT" } }), "de");
+  assert.equal(api.ppcLang({ locale: { language: "fr" } }), "en");
   assert.equal(api.ppcLang(null), "en");
   assert.equal(api.ppcLocale({ language: "it_CH" }), "it-CH");
 });
 
 test("translation with placeholders and fallback", () => {
   assert.equal(api.ppcT("it", "started_at", { time: "10:05" }), "avviata alle 10:05");
+  assert.equal(api.ppcT("de", "started_at", { time: "10:05" }), "gestartet um 10:05");
   assert.equal(api.ppcT("xx", "pause"), "Pause");
   assert.equal(api.ppcT("it", "no_such_key"), "no_such_key");
 });
