@@ -116,9 +116,11 @@ Tutte le opzioni sono disponibili nell'editor visuale e sono tutte facoltative.
 | `show_details` | `true` | Mostra la sezione Dettagli |
 | `show_actions` | `true` | Mostra i pulsanti del lavoro |
 | `show_materials` | `true` | Mostra la sezione Materiali (solo se c'è almeno uno slot configurato) |
+| `materials_open` | `true` | Sezione Materiali aperta all'apertura della card; con `false` si vede solo l'intestazione con il materiale in uso |
 | `feeder_entity` | – | Sensore dell'operazione del caricatore (carico/scarico del filamento), vedi [Materiali / slot MMU](#materiali--slot-mmu) |
 | `materials` | – | Elenco degli slot, vedi [Materiali / slot MMU](#materiali--slot-mmu) |
 | `show_nozzle` | `true` | Mostra la sezione Ugello (solo se almeno una delle sue entità è impostata) |
+| `nozzle_open` | `true` | Sezione Ugello aperta all'apertura della card; con `false` si vede solo l'intestazione con il diametro |
 | `nozzle_diameter_entity` | sensore PrusaLink | Diametro dell'ugello; se impostato compare anche nella sezione [Ugello](#ugello) |
 | `nozzle_hardened_entity` | – | Sensore binario dell'ugello indurito, vedi [Ugello](#ugello) |
 | `nozzle_high_flow_entity` | – | Sensore binario dell'ugello high-flow, vedi [Ugello](#ugello) |
@@ -179,6 +181,12 @@ fino a cinque slot, gli altri vanno a capo; sotto i 360 px di larghezza la riga 
 per aprire l'entità del suo materiale. Mentre la sezione Materiali è visibile, il riquadro **Materiale** di
 PrusaLink non compare nei Dettagli; senza la sezione il riquadro resta.
 
+Tocca l'intestazione per chiudere o aprire la sezione: da chiusa mostra solo il materiale in uso, oppure
+"Nessuno in uso". Con `materials_open: false` la sezione parte chiusa; il tocco vale finché la card resta
+caricata.
+
+<img src="https://raw.githubusercontent.com/artech-lab/prusalink-printer-card/main/images/collapsed.png" alt="Sezioni Materiali e Ugello chiuse: le intestazioni mostrano PLA e 0.4 mm, tema scuro, dati dimostrativi" width="380">
+
 ## Ugello
 
 Un unico riquadro risponde a tre domande: quanto è grande il foro, di cosa è fatta la punta e che flusso
@@ -210,6 +218,8 @@ nozzle_high_flow_entity: binary_sensor.printer_tool_1_high_flow_nozzle
 - Quando la sezione mostra il diametro, il riquadro **Ugello Ø** dei dettagli viene nascosto per non
   ripeterlo.
 - Sotto i 340 px di larghezza le colonne si impilano. Tocca una colonna per aprire la sua entità.
+- Tocca l'intestazione per chiudere o aprire la sezione: da chiusa mostra solo il diametro. Con
+  `nozzle_open: false` la sezione parte chiusa.
 
 ## Prusa Connect (on-premise)
 

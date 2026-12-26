@@ -113,9 +113,11 @@ Every option is available in the visual editor. All of them are optional.
 | `show_details` | `true` | Show the Details section |
 | `show_actions` | `true` | Show the job buttons |
 | `show_materials` | `true` | Show the Materials section (only when at least one slot is configured) |
+| `materials_open` | `true` | Materials section open when the card opens; `false` shows only its heading with the material in use |
 | `feeder_entity` | – | Feeder (filament loading) operation sensor, see [Materials / MMU slots](#materials--mmu-slots) |
 | `materials` | – | List of slots, see [Materials / MMU slots](#materials--mmu-slots) |
 | `show_nozzle` | `true` | Show the Nozzle section (only when at least one of its entities is set) |
+| `nozzle_open` | `true` | Nozzle section open when the card opens; `false` shows only its heading with the diameter |
 | `nozzle_diameter_entity` | PrusaLink sensor | Nozzle diameter; when set it is also shown in the [Nozzle](#nozzle) section |
 | `nozzle_hardened_entity` | – | Hardened nozzle binary sensor, see [Nozzle](#nozzle) |
 | `nozzle_high_flow_entity` | – | High-flow nozzle binary sensor, see [Nozzle](#nozzle) |
@@ -174,6 +176,11 @@ row, more wrap to the next one; below 360 px of width the row shows three. Tap a
 entity. While the Materials section is shown, the PrusaLink **Material** tile is left out of the Details;
 without the section the tile stays.
 
+Tap the heading to close or open the section: while closed it shows only the material in use, or "None in
+use". `materials_open: false` starts with the section closed; a tap lasts while the card stays loaded.
+
+<img src="https://raw.githubusercontent.com/artech-lab/prusalink-printer-card/main/images/collapsed.png" alt="Materials and Nozzle sections closed: the headings show PLA and 0.4 mm, dark theme, demo data" width="380">
+
 ## Nozzle
 
 A single tile answers three questions: how large the hole is, what the tip is made of and which flow it
@@ -204,6 +211,8 @@ nozzle_high_flow_entity: binary_sensor.printer_tool_1_high_flow_nozzle
   `unavailable` shows "—", faded: it is never shown as "no".
 - When the section shows the diameter, the **Nozzle Ø** tile of the details is hidden to avoid a duplicate.
 - Below 340 px of width the columns are stacked. Tap a column to open its entity.
+- Tap the heading to close or open the section: while closed it shows only the diameter. `nozzle_open: false`
+  starts with the section closed.
 
 ## Prusa Connect (on-premise)
 

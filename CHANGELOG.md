@@ -6,6 +6,20 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- The Materials and Nozzle sections open and close with a tap on their heading (or Enter / Space). While
+  closed, the heading shows a live summary: the material in use with its spool icon coloured by state, or
+  the nozzle diameter. The choice lasts while the card stays loaded and is not saved.
+- Options `materials_open` and `nozzle_open` (both `true` by default): whether the section is open when the
+  card opens. Both are in the visual editor.
+
+### Fixed
+
+- After a language or configuration change on a loaded card, a click was handled more than once: a job
+  button was pressed twice and **Cancel** skipped its confirmation.
+- The card size used by the masonry layout failed with `nozzle_diameter_entity` set.
+
 ## [1.2.0] - 2026-12-12
 
 ### Added

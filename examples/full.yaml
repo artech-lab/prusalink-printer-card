@@ -15,12 +15,14 @@ show_actions: true
 # separate Prusa Connect (on-premise) custom integration). nozzle_diameter_entity also replaces the PrusaLink
 # sensor in the details, where the tile is hidden while this section shows it.
 show_nozzle: true                          # shown only with at least one entity
+nozzle_open: true                          # false: closed when the card opens
 nozzle_diameter_entity: sensor.printer_tool_1_nozzle_diameter
 nozzle_hardened_entity: binary_sensor.printer_tool_1_hardened_nozzle
 nozzle_high_flow_entity: binary_sensor.printer_tool_1_high_flow_nozzle
 # Materials / MMU slots: not part of PrusaLink, the entities are chosen by hand
 # (for example the slot sensors of the separate Prusa Connect (on-premise) custom integration).
 show_materials: true                       # shown only with at least one slot
+materials_open: true                       # false: closed when the card opens
 feeder_entity: sensor.printer_feeder_operation   # optional
 materials:
   - material_entity: sensor.printer_slot_1_material   # required
