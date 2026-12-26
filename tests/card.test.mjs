@@ -30,7 +30,7 @@ vm.runInContext(
   " ppcLoadedCount, ppcMatSig, ppcSlotAdd, ppcSlotRemove, ppcSlotMove, ppcSuggestActive, ppcSlotEdit," +
   " ppcMaterialsSchema, ppcSlotSchema, PPC_NOZ_KEYS, PPC_NOZ_SIZES, ppcFlag, ppcNozzleNumber, ppcDiameterText," +
   " ppcNozzleDot, ppcNozzleShowsDiameter, ppcNozzle, ppcNozSig, ppcNozzleTwins, ppcNozzleEdit, ppcNozzleSchema," +
-  " ppcMaterialsVisible, ppcPreviewRatio, ppcSecHead, PPC_CARD_NAME, PPC_CARD_DESCRIPTION, PPC_BANNER_COLOR };",
+  " ppcMaterialsVisible, ppcPreviewRatio, ppcSecHead, ppcActiveSlot, ppcSecToggle, PPC_NOZ_ENTITIES, ppcOpenOption, PPC_CARD_NAME, PPC_CARD_DESCRIPTION, PPC_BANNER_COLOR };",
   ctx
 );
 const api = ctx.__api;
@@ -110,6 +110,18 @@ test("every language has exactly the keys of the English dictionary", () => {
       assert.equal(ph(api.PPC_I18N[lang][k]), ph(api.PPC_I18N.en[k]), "placeholders of '" + lang + "." + k + "'");
     }
   }
+});
+
+test("labels of the open options", () => {
+  const want = { en: "Section open when the card opens", it: "Sezione aperta all'apertura della card",
+    de: "Abschnitt beim Öffnen der Karte aufgeklappt" };
+  for (const [lang, text] of Object.entries(want)) {
+    assert.equal(api.PPC_I18N[lang].ed_materials_open, text);
+    assert.equal(api.PPC_I18N[lang].ed_nozzle_open, text);
+  }
+  const names = (schema) => plain(schema.map((s) => s.name)).slice(0, 2);
+  assert.deepEqual(names(api.ppcMaterialsSchema()), ["show_materials", "materials_open"]);
+  assert.deepEqual(names(api.ppcNozzleSchema()), ["show_nozzle", "nozzle_open"]);
 });
 
 test("every printer state has a label", () => {
@@ -348,6 +360,19 @@ test("loaded count: loaded + active + feeding + error", () => {
   assert.equal(api.ppcLoadedCount([]), 0);
 });
 
+test("the slot in use is the first active, feeding or error slot", () => {
+  const pick = (...list) => {
+    const s = api.ppcActiveSlot(list.map((state, i) => ({ state, name: String(i + 1) })));
+    return s && s.name;
+  };
+  assert.equal(pick(), null);
+  assert.equal(pick("loaded", "empty", "unavailable"), null);
+  assert.equal(pick("loaded", "active"), "2");
+  assert.equal(pick("loaded", "empty", "feeding"), "3");
+  assert.equal(pick("error", "loaded"), "1");
+  assert.equal(pick("loaded", "feeding", "active", "error"), "2", "the first one wins");
+});
+
 test("slot names default to the position in the list", () => {
   const cfg = { materials: [
     { material_entity: "sensor.mmu_slot_1_material" },
@@ -538,6 +563,40 @@ test("the nozzle signature follows its entities and the locale", () => {
   assert.notEqual(api.ppcNozSig(nozHass("0.4", "on", "off"), NOZ, "it"), base);
 });
 
+test("nozzle_open is not an entity: the signature does not depend on it", () => {
+  assert.deepEqual(plain(api.PPC_NOZ_ENTITIES), ["nozzle_diameter_entity", "nozzle_hardened_entity", "nozzle_high_flow_entity"]);
+  const hass = nozHass("0.4", "on", "off");
+  const base = api.ppcNozSig(hass, NOZ, "en");
+  assert.equal(base, "sensor.printer_tool_1_nozzle_diameter=0.4~mm|binary_sensor.printer_tool_1_hardened_nozzle=on~|" +
+    "binary_sensor.printer_tool_1_high_flow_nozzle=off~#en");
+  for (const open of [true, false]) assert.equal(api.ppcNozSig(hass, Object.assign({ nozzle_open: open }, NOZ), "en"), base);
+});
+
+test("both sections are open by default", () => {
+  assert.equal(api.PPC_DEFAULTS.materials_open, true);
+  assert.equal(api.PPC_DEFAULTS.nozzle_open, true);
+});
+
+test("editor: false is always written, true only when the option was already there", () => {
+  assert.equal(api.ppcOpenOption(undefined, true), undefined);
+  assert.equal(api.ppcOpenOption(undefined, undefined), undefined);
+  assert.equal(api.ppcOpenOption(undefined, false), false);
+  assert.equal(api.ppcOpenOption(true, false), false);
+  assert.equal(api.ppcOpenOption(true, true), true);
+  assert.equal(api.ppcOpenOption(false, true), true);
+  assert.equal(api.ppcOpenOption(false, undefined), false, "a value that is not given stays");
+});
+
+test("editor: changing a nozzle entity keeps nozzle_open", () => {
+  const all = nozHass("0.4", "on", "off");
+  const edit = (prev, value) => plain(api.ppcNozzleEdit(all, prev, value));
+  const id = { nozzle_diameter_entity: "sensor.other" };
+  assert.deepEqual(edit({ nozzle_open: false }, Object.assign({ show_nozzle: true, nozzle_open: false }, id)),
+    Object.assign({ show_nozzle: true, nozzle_open: false }, id));
+  assert.deepEqual(edit({ nozzle_open: false }, id), Object.assign({ show_nozzle: true, nozzle_open: false }, id));
+  assert.deepEqual(edit({}, Object.assign({ nozzle_open: true }, id)), Object.assign({ show_nozzle: true }, id));
+});
+
 test("editor: the twin entities are proposed only if they exist and the field is empty", () => {
   const all = nozHass("0.4", "on", "off");
   assert.deepEqual(plain(api.ppcNozzleTwins(all, "nozzle_diameter_entity", NOZ.nozzle_diameter_entity)),
@@ -570,6 +629,7 @@ test("section headings have a label in every language", () => {
   assert.equal(api.ppcSecHead("mdi:x", "<b>", "4 of 5"),
     '<div class="sec-h"><ha-icon icon="mdi:x"></ha-icon><span class="sec-t">&lt;b&gt;</span><span class="sec-x">4 of 5</span></div>');
   assert.doesNotMatch(api.ppcSecHead("mdi:x", "T"), /sec-x/);
+  assert.match(api.ppcSecToggle("mats", "mdi:x", "<b>", false), /^<button type="button"[^>]* aria-expanded="false" aria-controls="matsb">.*&lt;b&gt;/);
 });
 
 test("job preview ratio follows the image, within 4 / 5 and 21 / 9", () => {

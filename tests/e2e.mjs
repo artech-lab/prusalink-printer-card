@@ -351,6 +351,135 @@ await page.evaluate(() => window.mount({}, window.makeHass("en", "printing")));
 assert.equal(await q('[data-key="material"] .v'), "PLA", "without the materials section the PrusaLink material tile stays");
 console.log("ok - sections: order, headings, dividers, material tile");
 
+// collapsible sections
+const ALL = Object.assign({}, MATS, NOZ);
+const mountAs = (config, lang) => page.evaluate(([c, l]) => window.mount(c, window.makeHass(l, "printing")), [config, lang || "en"]);
+/* what a section shows: open state, visible body, text and icon on the right of the heading */
+const sec = (id) => page.evaluate((id) => {
+  const root = window.card.shadowRoot;
+  const x = root.getElementById(id + "x");
+  const icon = x.querySelector("ha-icon");
+  return { open: root.querySelector(`[data-toggle="${id}"]`).getAttribute("aria-expanded"),
+    body: root.getElementById(id + "b").getBoundingClientRect().height > 0, text: x.textContent,
+    icon: icon && icon.getAttribute("icon"), color: icon && icon.style.getPropertyValue("--c"), aria: icon && icon.getAttribute("aria-label") };
+}, id);
+const brief = async (id) => { const s = await sec(id); return [s.open, s.body, s.text].join("|"); };
+const tap = (id) => page.locator(`prusalink-printer-card [data-toggle="${id}"]`).click();
+
+await mountAs(ALL);
+assert.equal(await brief("mats"), "true|true|4 of 5 slots loaded");
+assert.equal(await brief("noz"), "true|true|");
+const openHtml = await page.evaluate(() => window.card.shadowRoot.getElementById("mats").outerHTML);
+assert.equal(await page.evaluate(() => window.card.getCardSize()), 11);
+await tap("mats");
+assert.deepEqual(await sec("mats"), { open: "false", body: false, text: "PLA", icon: "mdi:movie-roll",
+  color: "var(--success-color, #4caf50)", aria: "Slot 2: In use" });
+assert.equal(await brief("noz"), "true|true|", "the other section does not change");
+assert.equal(await q('[data-key="material"]'), null, "the PrusaLink tiles stay hidden while collapsed");
+assert.equal(await page.evaluate(() => window.card.getCardSize()), 10);
+await tap("noz");
+assert.deepEqual(await sec("noz"), { open: "false", body: false, text: "0.4 mm", icon: "mdi:diameter-outline",
+  color: "var(--info-color, #03a9f4)", aria: "Diameter" });
+assert.equal(await diaTile(), false, "the diameter tile stays hidden while collapsed");
+await tap("mats");
+assert.equal(await brief("mats"), "true|true|4 of 5 slots loaded");
+assert.equal((await page.evaluate(() => window.card.shadowRoot.getElementById("mats").outerHTML)).replace(' class=""', ""),
+  openHtml.replace(' class=""', ""), "the second tap restores everything");
+assert.equal(await brief("noz"), "false|false|0.4 mm", "opening a section does not open the other");
+assert.deepEqual(await page.evaluate(() => window.__log.more), [], "the heading never opens more-info");
+await mountAs(ALL, "it");
+await tap("noz");
+assert.equal((await sec("noz")).text, "0,4 mm");
+console.log("ok - collapsible: click, summaries, no more-info");
+
+// keyboard: once for every press, also while the key is held down
+for (const key of ["Enter", "Space"]) {
+  for (const id of ["mats", "noz"]) {
+    await mountAs(ALL);
+    await page.locator(`prusalink-printer-card [data-toggle="${id}"]`).focus();
+    await page.keyboard.press(key);
+    assert.equal((await sec(id)).open, "false", key + " closes " + id);
+    await page.keyboard.press(key);
+    assert.equal((await sec(id)).open, "true", key + " opens " + id);
+    await page.keyboard.down(key);
+    await page.keyboard.down(key);
+    await page.keyboard.up(key);
+    assert.equal((await sec(id)).open, "false", key + " held down toggles once");
+  }
+}
+assert.deepEqual(await page.evaluate(() => window.__log.more), []);
+console.log("ok - collapsible: keyboard");
+
+// the summary follows the states, the heading stays the same focused element
+await mountAs(ALL);
+await tap("mats");
+await tap("noz");
+await page.evaluate(() => {
+  window.__btn = window.card.shadowRoot.querySelector('[data-toggle="mats"]');
+  window.__btn.focus();
+});
+await setState("binary_sensor.mmu_slot_2_active", "off");
+assert.deepEqual(await sec("mats"), { open: "false", body: false, text: "None in use", icon: null, color: null, aria: null });
+await setState("binary_sensor.mmu_slot_1_active", "on");
+assert.equal(await brief("mats"), "false|false|PETG");
+assert.ok(await page.evaluate(() => window.card.shadowRoot.activeElement === window.__btn &&
+  window.card.shadowRoot.querySelector('[data-toggle="mats"]') === window.__btn), "same button, still focused");
+await setState("sensor.mmu_feeder", "loading");
+assert.equal((await sec("mats")).color, "var(--warning-color, #ffa600)");
+assert.equal((await sec("mats")).aria, "Slot 1: Loading");
+await setState("sensor.printer", "attention");
+assert.equal((await sec("mats")).color, "var(--error-color, #db4437)");
+assert.equal((await sec("mats")).text, "PETG");
+await setState("sensor.mmu_slot_1_material", "unknown");
+assert.equal(await brief("mats"), "false|false|\u2014", "a slot in use without a material");
+await setState("sensor.mmu_slot_1_material", "<b>X</b>");
+assert.equal((await sec("mats")).text, "<b>X</b>", "materials are text, not HTML");
+await setState("sensor.printer_tool_1_nozzle_diameter", "unknown");
+assert.equal(await brief("noz"), "false|false|\u2014");
+assert.equal((await sec("noz")).color, "var(--disabled-color, #6f6f6f)");
+await mountAs({ nozzle_hardened_entity: NOZ.nozzle_hardened_entity, nozzle_open: false });
+assert.deepEqual(await sec("noz"), { open: "false", body: false, text: "", icon: null, color: null, aria: null });
+console.log("ok - collapsible: live summary");
+
+// starting state from the configuration
+await mountAs(Object.assign({ materials_open: false }, ALL));
+assert.equal(await brief("mats"), "false|false|PLA");
+assert.equal(await brief("noz"), "true|true|");
+await mountAs(Object.assign({ materials_open: false, nozzle_open: false }, ALL));
+assert.equal(await brief("noz"), "false|false|0.4 mm");
+await tap("mats");
+assert.equal(await brief("mats"), "true|true|4 of 5 slots loaded");
+assert.equal(await brief("noz"), "false|false|0.4 mm");
+// a rebuilt card (language, configuration) reacts once to every click, and a new language keeps the taps
+await page.evaluate(() => { window.card.hass = Object.assign(window.makeHass("it", "printing"), {}); });
+assert.equal(await brief("mats"), "true|true|4 di 5 slot caricati");
+assert.equal(await brief("noz"), "false|false|0,4 mm");
+await tap("noz");
+assert.equal((await sec("noz")).open, "true");
+await page.evaluate((c) => window.card.setConfig(c), ALL);
+await tap("mats");
+assert.equal((await sec("mats")).open, "false");
+await page.evaluate(() => window.card.shadowRoot.querySelector('button[data-action="pause"]').click());
+assert.deepEqual(await page.evaluate(() => window.__log.services), ["button.press button.printer_pause"], "one press after a rebuild");
+console.log("ok - collapsible: options and rebuilds");
+
+// narrow card: a long material is cut with an ellipsis, title and arrow stay visible
+await page.evaluate(() => { document.getElementById("host").style.width = "300px"; });
+await mountAs(Object.assign({ materials_open: false }, ALL));
+await setState("sensor.mmu_slot_2_material", "Polycarbonate blend with carbon fiber, matte black");
+const narrow = await page.evaluate(() => {
+  const root = window.card.shadowRoot;
+  const span = root.querySelector("#matsx span");
+  const title = root.querySelector("#mats .sec-t");
+  const box = root.getElementById("mats").getBoundingClientRect();
+  const chev = root.querySelector("#mats .chev").getBoundingClientRect();
+  return { cut: span.scrollWidth > span.clientWidth, dots: getComputedStyle(span).textOverflow, title: title.scrollWidth <= title.clientWidth,
+    chev: chev.width === 22 && chev.right <= box.right && span.getBoundingClientRect().right <= chev.left };
+});
+assert.deepEqual(narrow, { cut: true, dots: "ellipsis", title: true, chev: true });
+await page.evaluate(() => { document.getElementById("host").style.width = ""; });
+console.log("ok - collapsible: narrow card");
+
 // job preview: takes the proportions of the image, label always at the top right
 const ratio = await page.evaluate(async () => {
   const c = document.createElement("canvas");
@@ -439,6 +568,22 @@ const ed = await page.evaluate(async () => {
   op(1, "remove");
   op(0, "remove");
   res.empty = out.at(-1);
+  /* materials_open: true is not added, false is written and survives every change of the slots */
+  res.openData = mform.data.materials_open;
+  const fire = (value) => mform.dispatchEvent(new CustomEvent("value-changed", { detail: { value: Object.assign({}, mform.data, value) } }));
+  fire({ show_materials: true });
+  res.openClean = "materials_open" in out.at(-1);
+  fire({ materials_open: false });
+  res.kept = [out.at(-1).materials_open];
+  const keep = () => res.kept.push(out.at(-1).materials_open);
+  ed.querySelector(".ppc-add").click(); keep();
+  ed.querySelector(".ppc-add").click(); keep();
+  rowForm(0).dispatchEvent(new CustomEvent("value-changed", { detail: { value: { material_entity: "sensor.mmu_slot_1_material" } } })); keep();
+  op(0, "down"); keep();
+  op(0, "remove"); keep();
+  fire({ feeder_entity: "" }); keep();
+  ed.querySelector("ha-form").dispatchEvent(new CustomEvent("value-changed", { detail: { value: { type: "custom:prusalink-printer-card" } } })); keep();
+  res.mainHasOpen = "materials_open" in ed.querySelector("ha-form").data;
   res.unchanged = JSON.stringify(given) === before;
   return res;
 });
@@ -463,6 +608,10 @@ assert.deepEqual(ed.main, { type: "custom:prusalink-printer-card", name: "Q", sh
 assert.deepEqual(ed.empty, { type: "custom:prusalink-printer-card", name: "Q", show_materials: false,
   feeder_entity: "sensor.mmu_feeder" });
 assert.ok(ed.unchanged, "the received configuration is never modified");
+assert.equal(ed.openData, true);
+assert.equal(ed.openClean, false, "true is not added to a configuration without the option");
+assert.deepEqual(ed.kept, Array(8).fill(false));
+assert.equal(ed.mainHasOpen, false);
 console.log("ok - editor: materials");
 
 // 11. editor: nozzle panel (twins proposed only if they exist, no mutation)
@@ -491,23 +640,35 @@ const ned = await page.evaluate(async () => {
   res.cleared = out.at(-1);
   ed.querySelector("ha-form").dispatchEvent(new CustomEvent("value-changed", { detail: { value: { type: "custom:prusalink-printer-card", name: "N" } } }));
   res.main = out.at(-1);
+  const fire = (value) => form.dispatchEvent(new CustomEvent("value-changed", { detail: { value: Object.assign({}, form.data, value) } }));
+  fire({ nozzle_open: false });
+  res.kept = [out.at(-1).nozzle_open];
+  fire({ nozzle_diameter_entity: "sensor.y" });
+  res.kept.push(out.at(-1).nozzle_open);
+  fire({ nozzle_diameter_entity: "" });
+  res.kept.push(out.at(-1).nozzle_open);
+  ed.querySelector("ha-form").dispatchEvent(new CustomEvent("value-changed", { detail: { value: { type: "custom:prusalink-printer-card" } } }));
+  res.kept.push(out.at(-1).nozzle_open);
+  res.mainHasOpen = "nozzle_open" in ed.querySelector("ha-form").data;
   res.unchanged = JSON.stringify(given) === '{"type":"custom:prusalink-printer-card","nozzle_diameter_entity":"sensor.x"}';
   return res;
 });
 assert.equal(ned.header, "Nozzle");
-assert.deepEqual(ned.data, { show_nozzle: true, nozzle_diameter_entity: "sensor.x" });
-assert.deepEqual(ned.labels, ["Show the nozzle", "Nozzle diameter", "Hardened nozzle (binary sensor)", "High-flow nozzle (binary sensor)"]);
+assert.deepEqual(ned.data, { show_nozzle: true, nozzle_open: true, nozzle_diameter_entity: "sensor.x" });
+assert.deepEqual(ned.labels, ["Show the nozzle", "Section open when the card opens", "Nozzle diameter", "Hardened nozzle (binary sensor)", "High-flow nozzle (binary sensor)"]);
 assert.equal(ned.mainHas, false);
 assert.equal(ned.mainSchema, false, "the diameter is edited only in the nozzle panel");
 assert.deepEqual(ned.picked, { type: "custom:prusalink-printer-card", show_nozzle: true,
   nozzle_diameter_entity: "sensor.printer_tool_1_nozzle_diameter",
   nozzle_hardened_entity: "binary_sensor.printer_tool_1_hardened_nozzle" }, "the missing high-flow twin is not proposed");
-assert.deepEqual(ned.formData, { show_nozzle: true, nozzle_diameter_entity: "sensor.printer_tool_1_nozzle_diameter",
+assert.deepEqual(ned.formData, { show_nozzle: true, nozzle_open: true, nozzle_diameter_entity: "sensor.printer_tool_1_nozzle_diameter",
   nozzle_hardened_entity: "binary_sensor.printer_tool_1_hardened_nozzle" });
 assert.deepEqual(ned.cleared, { type: "custom:prusalink-printer-card", show_nozzle: false,
   nozzle_diameter_entity: "sensor.printer_tool_1_nozzle_diameter" });
 assert.deepEqual(ned.main, { type: "custom:prusalink-printer-card", name: "N", show_nozzle: false,
   nozzle_diameter_entity: "sensor.printer_tool_1_nozzle_diameter" }, "the main form keeps the nozzle options");
+assert.deepEqual(ned.kept, Array(4).fill(false));
+assert.equal(ned.mainHasOpen, false);
 assert.ok(ned.unchanged);
 console.log("ok - editor: nozzle");
 
